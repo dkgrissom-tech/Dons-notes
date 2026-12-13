@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'inspect | apply | verify'
+        description: 'inspect | apply | verify | rename | audit'
         default: verify
 
 jobs:

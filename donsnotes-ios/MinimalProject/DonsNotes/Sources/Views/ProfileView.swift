@@ -98,7 +98,7 @@ struct ProfileView: View {
                 PlansView()
             }
             .sheet(isPresented: $isShowingShareSheet) {
-                let text = "I've been using Brioche to record meetings and get AI recaps on my iPhone. Try it free: https://testflight.apple.com/join/5YckE6M7"
+                let text = "I've been using Brioche to record meetings and get AI recaps on my iPhone. Try it free: https://apps.apple.com/app/id6777510925"
                 ShareSheet(items: [text])
             }
         }

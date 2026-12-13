@@ -321,6 +321,87 @@ def rename():
     inspect()
     return ok
 
+def audit():
+    """Read-only App Review readiness report. Prints PASS/FAIL/MANUAL lines."""
+    R = []
+    def r(status, item, detail=""): R.append((status, item, detail))
+    _, app = call("GET", f"/v1/apps/{APP_ID}")
+    a = app.get("data", {}).get("attributes", {})
+    r("PASS" if a.get("name") == "Brioche" else "FAIL", "App name", repr(a.get("name")))
+    r("INFO", "Bundle ID / SKU / primary locale", f"{a.get('bundleId')} / {a.get('sku')} / {a.get('primaryLocale')}")
+    r("PASS" if a.get("contentRightsDeclaration") else "FAIL", "Content rights declaration", str(a.get("contentRightsDeclaration")))
+    # app info: categories, privacy URL, subtitle, age rating
+    for info in get_all(f"/v1/apps/{APP_ID}/appInfos"):
+        st = info["attributes"].get("appStoreState") or info["attributes"].get("state")
+        if st in ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION"): continue
+        _, cat = call("GET", f"/v1/appInfos/{info['id']}/primaryCategory", quiet=True)
+        cid = (cat.get("data") or {}).get("id")
+        r("PASS" if cid else "FAIL", "Primary category", str(cid))
+        for loc in get_all(f"/v1/appInfos/{info['id']}/appInfoLocalizations"):
+            la = loc["attributes"]
+            r("PASS" if la.get("privacyPolicyUrl") else "FAIL", "Privacy policy URL", str(la.get("privacyPolicyUrl")))
+            r("PASS" if la.get("subtitle") else "WARN", "Subtitle (optional, helps search)", str(la.get("subtitle")))
+        s2, age = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration", quiet=True)
+        ad = (age.get("data") or {}).get("attributes", {})
+        unanswered = [k for k, v in ad.items() if v is None]
+        r("PASS" if ad and not unanswered else "FAIL", "Age rating questionnaire", f"{len(unanswered)} unanswered" if ad else f"HTTP {s2}")
+    # app store version
+    vers = get_all(f"/v1/apps/{APP_ID}/appStoreVersions?limit=10")
+    ed = [v for v in vers if v["attributes"].get("appStoreState") in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "WAITING_FOR_REVIEW", "IN_REVIEW")]
+    r("PASS" if ed else "FAIL", "App Store version record", ", ".join(f"{v['attributes'].get('versionString')}:{v['attributes'].get('appStoreState')}:{v['attributes'].get('platform')}" for v in vers) or "none")
+    for v in ed[:1]:
+        vid = v["id"]; va = v["attributes"]
+        r("PASS" if va.get("copyright") else "FAIL", "Copyright", str(va.get("copyright")))
+        r("INFO", "Release type", str(va.get("releaseType")))
+        _, b = call("GET", f"/v1/appStoreVersions/{vid}/build", quiet=True)
+        bd = b.get("data")
+        r("PASS" if bd else "FAIL", "Build attached to version", (bd or {}).get("attributes", {}).get("version", "none") if bd else "none")
+        for loc in get_all(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations"):
+            la = loc["attributes"]
+            for k in ("description", "keywords", "supportUrl"):
+                r("PASS" if la.get(k) else "FAIL", f"{la.get('locale')} {k}", (str(la.get(k))[:60] if la.get(k) else "missing"))
+            r("PASS" if la.get("description") and "apple.com/legal" in la.get("description", "") + str(la.get("marketingUrl")) else "WARN",
+              "Terms of Use (EULA) link in description (needed for subscriptions)")
+            sets = get_all(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")
+            have = {}
+            for ss in sets:
+                n = len(get_all(f"/v1/appScreenshotSets/{ss['id']}/appScreenshots"))
+                have[ss["attributes"]["screenshotDisplayType"]] = n
+            r("PASS" if any(k.startswith("APP_IPHONE_6") and n for k, n in have.items()) else "FAIL", "iPhone 6.7/6.9in screenshots", str(have) or "none")
+            r("PASS" if any(k.startswith("APP_IPAD_PRO_3GEN_129") or k.startswith("APP_IPAD_PRO_129") for k in have) else "FAIL",
+              "iPad 13in screenshots (app supports iPad)", "")
+        _, rd = call("GET", f"/v1/appStoreVersions/{vid}/appStoreReviewDetail", quiet=True)
+        rda = (rd.get("data") or {}).get("attributes", {})
+        ok = all(rda.get(k) for k in ("contactFirstName", "contactLastName", "contactPhone", "contactEmail"))
+        r("PASS" if ok else "FAIL", "App Review contact info", "set" if ok else "missing")
+        r("PASS" if rda.get("notes") else "WARN", "App Review notes", "set" if rda.get("notes") else "missing (explain mic/background audio, no login)")
+        r("INFO", "Demo account required", str(rda.get("demoAccountRequired")))
+    # pricing
+    s3, ps = call("GET", f"/v1/apps/{APP_ID}/appPriceSchedule", quiet=True)
+    r("PASS" if s3 == 200 else "FAIL", "App price (Free) schedule", f"HTTP {s3}")
+    s4, av = call("GET", f"/v1/apps/{APP_ID}/appAvailabilityV2", quiet=True)
+    r("PASS" if s4 == 200 else "FAIL", "App availability / territories", f"HTTP {s4}")
+    # builds
+    blds = get_all(f"/v1/builds?filter[app]={APP_ID}&sort=-uploadedDate&limit=3")
+    for b in blds[:1]:
+        ba = b["attributes"]
+        r("INFO", "Latest build", f"{ba.get('version')} {ba.get('processingState')} encryption={ba.get('usesNonExemptEncryption')}")
+    # IAPs
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        for x in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
+            xa = x["attributes"]; launch = xa["productId"] in [sp["pid"] for sp in SUBS]
+            r(("PASS" if xa.get("state") == "READY_TO_SUBMIT" else "FAIL") if launch else "WARN",
+              f"Sub {xa['productId']}", f"{xa.get('state')}" + ("" if launch else " (legacy, not used by app)"))
+    for x in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50"):
+        xa = x["attributes"]
+        r("PASS" if xa.get("state") == "READY_TO_SUBMIT" else "FAIL", f"IAP {xa['productId']}", xa.get("state"))
+    for item in ["Paid Apps Agreement, banking, tax (Business section)", "App Privacy nutrition labels (Audio Data, Other User Content -> used for App Functionality, not linked, no tracking)",
+                 "Sandbox purchase test on device", "Submit IAPs together with the first app version"]:
+        r("MANUAL", item)
+    print("\n===== APP REVIEW READINESS =====")
+    for st, it, d in R: print(f"[{st}] {it}" + (f" — {d}" if d else ""))
+    return R
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "inspect"
     if mode == "inspect": inspect()
@@ -332,4 +413,5 @@ if __name__ == "__main__":
         sys.exit(0 if verify() else 1)
     elif mode == "verify": sys.exit(0 if verify() else 1)
     elif mode == "rename": sys.exit(0 if rename() else 1)
+    elif mode == "audit": audit()
     elif mode == "screenshot": screenshots(sys.argv[2])
