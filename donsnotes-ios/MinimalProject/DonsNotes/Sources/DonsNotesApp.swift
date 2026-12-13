@@ -14,7 +14,11 @@ struct DonsNotesApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if hasSeenOnboarding {
+                // CI-only: `-ORAShowPaywall` renders the paywall for the App Review
+                // screenshot (scripts/asc_iap.py screenshot). Display-only; unlocks nothing.
+                if ProcessInfo.processInfo.arguments.contains("-ORAShowPaywall") {
+                    PlansView()
+                } else if hasSeenOnboarding {
                     MeetingListView(apiService: apiService)
                 } else {
                     OnboardingView()

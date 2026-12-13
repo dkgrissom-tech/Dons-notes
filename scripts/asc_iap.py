@@ -216,6 +216,57 @@ def verify():
     print("VERIFY:", "PASS" if not bad else "FAIL " + "; ".join(bad))
     return not bad
 
+import hashlib
+
+def upload_review_shot(kind, owner_id, path):
+    """kind: 'sub' or 'iap'. Uploads the paywall screenshot as the App Review screenshot."""
+    data = open(path, "rb").read()
+    if kind == "sub":
+        s, cur = call("GET", f"/v1/subscriptions/{owner_id}/appStoreReviewScreenshot", quiet=True)
+        typ, relname, reltype = "subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions"
+    else:
+        s, cur = call("GET", f"/v2/inAppPurchases/{owner_id}/appStoreReviewScreenshot", quiet=True)
+        typ, relname, reltype = "inAppPurchaseAppStoreReviewScreenshots", "inAppPurchaseV2", "inAppPurchases"
+    if s == 200 and cur.get("data"):
+        st = cur["data"]["attributes"].get("assetDeliveryState", {}).get("state")
+        if st in ("COMPLETE", "UPLOAD_COMPLETE"):
+            print(f"  review screenshot already present ({st})"); return
+        call("DELETE", f"/v1/{typ}/{cur['data']['id']}")
+    s, j = call("POST", f"/v1/{typ}", {"data": {"type": typ,
+        "attributes": {"fileName": os.path.basename(path), "fileSize": len(data)},
+        "relationships": {relname: rel(reltype, owner_id)}}})
+    if s not in (200, 201): sys.exit("screenshot reserve failed")
+    sid = j["data"]["id"]
+    for op in j["data"]["attributes"]["uploadOperations"]:
+        chunk = data[op["offset"]: op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=chunk, method=op["method"],
+                                     headers={h["name"]: h["value"] for h in op["requestHeaders"]})
+        urllib.request.urlopen(req, timeout=120).read()
+    s, j = call("PATCH", f"/v1/{typ}/{sid}", {"data": {"type": typ, "id": sid,
+        "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+    print(f"  review screenshot uploaded -> {s}")
+
+def screenshots(path):
+    subs = {}
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        locs = get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations")
+        print(f"GROUP {g['attributes']['referenceName']} localizations={[(l['attributes']['locale'], l['attributes']['name']) for l in locs]}")
+        if g["attributes"]["referenceName"] == GROUP_REF and not locs:
+            call("POST", "/v1/subscriptionGroupLocalizations", {"data": {"type": "subscriptionGroupLocalizations",
+                "attributes": {"locale": "en-US", "name": "Ora Pro"},
+                "relationships": {"subscriptionGroup": rel("subscriptionGroups", g["id"])}}})
+            print("  added group localization")
+        for x in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
+            subs[x["attributes"]["productId"]] = x["id"]
+    for spec in SUBS:
+        print(spec["pid"]); upload_review_shot("sub", subs[spec["pid"]], path)
+    iaps = {x["attributes"]["productId"]: x["id"] for x in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50")}
+    print(LIFETIME["pid"]); upload_review_shot("iap", iaps[LIFETIME["pid"]], path)
+    _, ps = call("GET", f"/v2/inAppPurchases/{iaps[LIFETIME['pid']]}/iapPriceSchedule?include=manualPrices", quiet=True)
+    print("  lifetime price schedule:", "present" if ps.get("data") else "MISSING")
+    time.sleep(20)
+    inspect()
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "inspect"
     if mode == "inspect": inspect()
@@ -226,3 +277,4 @@ if __name__ == "__main__":
         ensure_lifetime(terrs)
         sys.exit(0 if verify() else 1)
     elif mode == "verify": sys.exit(0 if verify() else 1)
+    elif mode == "screenshot": screenshots(sys.argv[2])
