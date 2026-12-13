@@ -18,12 +18,12 @@ APP_ID = os.environ.get("ASC_APP_ID", "6777510925")
 BASE = "https://api.appstoreconnect.apple.com"
 GROUP_REF = "Ora Pro"
 SUBS = [
-    dict(pid="ora_pro_monthly_999", ref="Ora Pro Monthly", period="ONE_MONTH", price="9.99",
+    dict(pid="ora_pro_monthly_999", ref="Ora Pro Monthly 9.99", period="ONE_MONTH", price="9.99",
          name="Ora Pro Monthly", desc="Unlimited meetings, AI recaps and Ask Ora.", level=1, trial=False),
-    dict(pid="ora_pro_annual_5999", ref="Ora Pro Annual", period="ONE_YEAR", price="59.99",
+    dict(pid="ora_pro_annual_5999", ref="Ora Pro Annual 59.99", period="ONE_YEAR", price="59.99",
          name="Ora Pro Annual", desc="Ora Pro for a year. Includes a 7-day free trial.", level=1, trial=True),
 ]
-LIFETIME = dict(pid="ora_lifetime_149", ref="Ora Lifetime (Founding)", price="149.0",
+LIFETIME = dict(pid="ora_lifetime_149", ref="Ora Lifetime 149 (Founding)", price="149.0",
                 name="Ora Lifetime", desc="One-time founding price. All Pro features, forever.")
 
 def token():
