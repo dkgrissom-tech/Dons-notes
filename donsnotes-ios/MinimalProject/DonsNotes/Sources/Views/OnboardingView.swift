@@ -8,11 +8,11 @@ struct OnboardingView: View {
     @State private var currentPage = 0
 
     private let pages: [OnboardingPage] = [
-        OnboardingPage(title: "Meet ORA",
+        OnboardingPage(title: "Meet BRIOCHE",
                        subtitle: "Your AI meeting intelligence.\nAlways listening. Never missing a word.",
                        icon: "circle.hexagongrid.fill"),
-        OnboardingPage(title: "Just say Ora",
-                       subtitle: "Ask questions mid-meeting.\nOra answers in seconds (Ora Pro).",
+        OnboardingPage(title: "Just say Brioche",
+                       subtitle: "Ask questions mid-meeting.\nOra answers in seconds (Brioche Pro).",
                        icon: "waveform.badge.mic"),
         OnboardingPage(title: "Every Detail. Captured.",
                        subtitle: "Transcription, summaries, action items.\nAll automatically organized.",
@@ -72,7 +72,7 @@ struct OnboardingView: View {
                             .font(.system(size: 28, weight: .thin, design: .monospaced))
                             .foregroundColor(.white)
                             .multilineTextAlignment(.center)
-                        Text("\(UsageLimits.freeMeetingsPerMonth) meetings a month, on us.\nGo unlimited with Ora Pro anytime.")
+                        Text("\(UsageLimits.freeMeetingsPerMonth) meetings a month, on us.\nGo unlimited with Brioche Pro anytime.")
                             .font(.system(size: 15))
                             .foregroundColor(LM.Colors.textSecondary)
                             .multilineTextAlignment(.center)
@@ -126,11 +126,11 @@ struct OnboardingView: View {
                 Spacer().frame(height: 48)
             }
 
-            // ORA label top-right
+            // BRIOCHE label top-right
             VStack {
                 HStack {
                     Spacer()
-                    Text("ORA")
+                    Text("BRIOCHE")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(LM.Colors.cyan)
                         .tracking(6)
@@ -144,7 +144,7 @@ struct OnboardingView: View {
 
     private var buttonLabel: String {
         if currentPage < pages.count - 1 { return "Continue" }
-        if currentPage == pages.count - 1 { return "Activate ORA" }
+        if currentPage == pages.count - 1 { return "Activate BRIOCHE" }
         return "Get Started"
     }
 

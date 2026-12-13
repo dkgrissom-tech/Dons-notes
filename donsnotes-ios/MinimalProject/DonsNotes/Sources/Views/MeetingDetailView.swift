@@ -90,7 +90,7 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                             if meeting.status.isProcessing {
                                 HStack(spacing: 8) {
                                     LUMENOrbView(state: .responding, speechService: SpeechRecognizerService.preview, size: 28)
-                                    Text("ORA is processing your meeting...")
+                                    Text("BRIOCHE is processing your meeting...")
                                         .font(LM.Fonts.text(12))
                                         .foregroundColor(LM.Colors.textSecondary)
                                 }
@@ -156,7 +156,7 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                     if !lumenService.insights.isEmpty {
                         LUMENCard(borderColor: LM.Colors.purple.opacity(0.3), glowColor: LM.Colors.purple) {
                             VStack(alignment: .leading, spacing: 12) {
-                                LUMENSectionHeader(title: "Ora Insights", icon: "sparkles", color: LM.Colors.purple)
+                                LUMENSectionHeader(title: "Brioche Insights", icon: "sparkles", color: LM.Colors.purple)
                                 VStack(spacing: 10) {
                                     ForEach(lumenService.insights) { insight in
                                         VStack(alignment: .leading, spacing: 6) {
@@ -193,7 +193,7 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                         LUMENCard(borderColor: LM.Colors.borderCyan) {
                             VStack(alignment: .leading, spacing: 12) {
                                 HStack {
-                                    LUMENSectionHeader(title: "Ask ORA", icon: "bubble.left.and.bubble.right.fill")
+                                    LUMENSectionHeader(title: "Ask BRIOCHE", icon: "bubble.left.and.bubble.right.fill")
                                     Spacer()
                                     Button(action: { withAnimation { showChat.toggle() } }) {
                                         Image(systemName: showChat ? "chevron.up" : "chevron.down")
@@ -425,7 +425,7 @@ Action items:
 
 Write ONLY the email body (no Subject: line, no extra commentary).
 Keep it under 200 words. Be warm but professional.
-End with a line break then: — Sent via Ora
+End with a line break then: — Sent via Brioche
 """
 
             do {
@@ -456,7 +456,7 @@ End with a line break then: — Sent via Ora
                 await MainActor.run {
                     isDraftingFollowUp = false
                     // Fall back to plain share of action items if Groq fails
-                    let fallback = "Follow-Up Items from \(date):\n\n\(actionList)\n\n— Sent via Ora"
+                    let fallback = "Follow-Up Items from \(date):\n\n\(actionList)\n\n— Sent via Brioche"
                     presentShareSheet(items: [fallback])
                 }
             }
@@ -506,7 +506,7 @@ End with a line break then: — Sent via Ora
     }
 
     func buildEmailBody() -> String {
-        var t = "Meeting Recap — ORA\n"
+        var t = "Meeting Recap — BRIOCHE\n"
         t += "Date: \(meeting.createdAt.formatted(date: .long, time: .shortened))\n"
         if let org = meeting.organizerName, !org.isEmpty { t += "Organizer: \(org)\n" }
         if !meeting.attendees.isEmpty {
@@ -520,16 +520,16 @@ End with a line break then: — Sent via Ora
             t += "\n"
         }
         if let storedInsights = meeting.insights, !storedInsights.isEmpty {
-            t += "ORA INSIGHTS\n"
+            t += "BRIOCHE INSIGHTS\n"
             for ins in storedInsights { t += "Q: \(ins.question)\nA: \(ins.answer)\n\n" }
         }
         if let tr = meeting.transcript { t += "FULL TRANSCRIPT\n\(tr)\n" }
-        t += "\n— Sent via ORA · AI Meeting Intelligence"
+        t += "\n— Sent via BRIOCHE · AI Meeting Intelligence"
         return t
     }
 
     func exportMeeting() {
-        var t = "Meeting Notes — ORA\nDate: \(meeting.createdAt)\n\n"
+        var t = "Meeting Notes — BRIOCHE\nDate: \(meeting.createdAt)\n\n"
         if let org = meeting.organizerName { t += "Organizer: \(org)\n" }
         if !meeting.attendees.isEmpty { t += "Attendees: \(meeting.attendees.map { "\($0.name) <\($0.email)>" }.joined(separator: ", "))\n" }
         if let s = meeting.summary { t += "\nSUMMARY\n\(s)\n" }

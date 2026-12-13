@@ -19,7 +19,7 @@ enum SubscriptionTier: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .free:     return "Free"
-        case .pro:      return "Ora Pro"
+        case .pro:      return "Brioche Pro"
         case .lifetime: return "Lifetime"
         }
     }
@@ -55,12 +55,12 @@ enum SubscriptionTier: String, CaseIterable, Identifiable {
             return [
                 "Everything in Free",
                 "Unlimited meetings",
-                "Ask Ora: live Q&A during meetings",
-                "Ask Ora across all your meetings"
+                "Ask Brioche: live Q&A during meetings",
+                "Ask Brioche across all your meetings"
             ]
         case .lifetime:
             return [
-                "Everything in Ora Pro",
+                "Everything in Brioche Pro",
                 "One-time payment — no subscription",
                 "Founding price for early supporters"
             ]

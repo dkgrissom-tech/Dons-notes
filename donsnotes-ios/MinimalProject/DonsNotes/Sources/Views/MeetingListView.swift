@@ -201,7 +201,7 @@ struct MeetingListView<T: APIServiceProtocol>: View {
                                 .font(LM.Fonts.text(17))
                                 .foregroundColor(showArchived ? LM.Colors.cyan : LM.Colors.textSecondary)
                         }
-                        // Ask Ora — cross-meeting memory
+                        // Ask Brioche — cross-meeting memory
                         Button(action: {
                             if SubscriptionService.shared.hasPro { isShowingAskOra = true }
                             else { isShowingPricing = true }
@@ -237,7 +237,7 @@ struct MeetingListView<T: APIServiceProtocol>: View {
                         }
                         .rotationEffect(.degrees(isLoading ? 360 : 0))
                         .animation(isLoading ? Animation.linear(duration: 1).repeatForever(autoreverses: false) : .default, value: isLoading)
-                        // Tutorial — How to use Ora
+                        // Tutorial — How to use Brioche
                         Button(action: { isShowingHelp = true }) {
                             Image(systemName: "questionmark.circle")
                                 .font(LM.Fonts.text(17))
@@ -312,7 +312,7 @@ struct MeetingListView<T: APIServiceProtocol>: View {
 
     private func friendlyError(_ error: Error) -> String {
         if let g = error as? GroqClient.GroqError {
-            return g.errorDescription ?? "Ora is briefly unavailable."
+            return g.errorDescription ?? "Brioche is briefly unavailable."
         }
         let nsError = error as NSError
         if nsError.domain == NSURLErrorDomain {
@@ -320,7 +320,7 @@ struct MeetingListView<T: APIServiceProtocol>: View {
             case NSURLErrorNotConnectedToInternet:
                 return "You're offline. Showing cached meetings."
             case NSURLErrorTimedOut:
-                return "Ora is slow to respond. Pull to retry."
+                return "Brioche is slow to respond. Pull to retry."
             default:
                 return "Connection issue. Pull to retry."
             }

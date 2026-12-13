@@ -21,9 +21,9 @@ struct ProfileView: View {
                 }
 
                 // MARK: - Share
-                Section(header: Text("Share Ora")) {
+                Section(header: Text("Share Brioche")) {
                     Button(action: shareCode) {
-                        Label("Tell a friend about Ora", systemImage: "square.and.arrow.up")
+                        Label("Tell a friend about Brioche", systemImage: "square.and.arrow.up")
                     }
                 }
 
@@ -98,7 +98,7 @@ struct ProfileView: View {
                 PlansView()
             }
             .sheet(isPresented: $isShowingShareSheet) {
-                let text = "I've been using Ora to record meetings and get AI recaps on my iPhone. Try it free: https://testflight.apple.com/join/5YckE6M7"
+                let text = "I've been using Brioche to record meetings and get AI recaps on my iPhone. Try it free: https://testflight.apple.com/join/5YckE6M7"
                 ShareSheet(items: [text])
             }
         }

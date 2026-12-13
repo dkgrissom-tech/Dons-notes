@@ -17,18 +17,18 @@ enum GroqClient {
         var errorDescription: String? {
             switch self {
             case .missingAPIKey:
-                return "Groq API key not configured. Tap Settings → Connect Ora."
+                return "Groq API key not configured. Tap Settings → Connect Brioche."
             case .rateLimited(let retry):
-                if let r = retry { return "Ora is busy — try again in \(Int(r))s." }
-                return "Ora is busy. Try again in a minute."
+                if let r = retry { return "Brioche is busy — try again in \(Int(r))s." }
+                return "Brioche is busy. Try again in a minute."
             case .serviceUnavailable:
-                return "Ora's AI service is briefly down. Try again in a minute."
+                return "Brioche's AI service is briefly down. Try again in a minute."
             case .badRequest(let msg):
                 return "Request couldn't be processed: \(msg.prefix(120))"
             case .decodingFailed:
-                return "Ora got an unexpected response. Try again."
+                return "Brioche got an unexpected response. Try again."
             case .unknownStatus(let code, let msg):
-                return "Ora error (\(code)): \(msg.prefix(120))"
+                return "Brioche error (\(code)): \(msg.prefix(120))"
             }
         }
     }

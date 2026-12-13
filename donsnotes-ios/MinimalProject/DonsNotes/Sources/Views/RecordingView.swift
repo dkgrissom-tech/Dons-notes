@@ -304,7 +304,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
 
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").font(LM.Fonts.text(12)).foregroundColor(LM.Colors.cyan)
-                    Text("Say \"Ora\" during the meeting to ask AI a question")
+                    Text("Say \"Brioche\" during the meeting to ask AI a question")
                         .font(LM.Fonts.text(12))
                         .foregroundColor(LM.Colors.textTertiary)
                 }
@@ -408,13 +408,13 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 }
 
                 // Tap hint label
-                Text(lumen.isAwake ? "Listening for your question..." : lumen.orbState == .responding ? "ORA is speaking..." : "Tap orb to ask ORA")
+                Text(lumen.isAwake ? "Listening for your question..." : lumen.orbState == .responding ? "BRIOCHE is speaking..." : "Tap orb to ask BRIOCHE")
                     .font(LM.Fonts.mono(10, weight: .bold))
                     .foregroundColor(lumen.isAwake ? LM.Colors.green.opacity(0.9) : lumen.orbState == .responding ? LM.Colors.cyan.opacity(0.9) : LM.Colors.textTertiary.opacity(0.6))
                     .tracking(1)
                     .padding(.top, 4)
 
-                // Stop button — visible only while Ora is speaking
+                // Stop button — visible only while Brioche is speaking
                 if lumen.orbState == .responding {
                     Button(action: { lumen.stopSpeaking() }) {
                         HStack(spacing: 6) {
@@ -499,7 +499,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                                 .font(LM.Fonts.mono(11, weight: .bold))
                                 .foregroundColor(LM.Colors.textPrimary)
                                 .tracking(0.5)
-                            Text("Ora will resume automatically when your call ends")
+                            Text("Brioche will resume automatically when your call ends")
                                 .font(LM.Fonts.text(11))
                                 .foregroundColor(LM.Colors.textSecondary)
                         }
@@ -1110,15 +1110,15 @@ struct RecordingView<T: APIServiceProtocol>: View {
     func uploadMeeting(url: URL) {
         isUploading = true
         Task {
-            // Use lumen.meetingTranscript (human-only text, Ora exchanges stripped in real time)
-            // Append any remaining text after the last Ora exchange too
+            // Use lumen.meetingTranscript (human-only text, Brioche exchanges stripped in real time)
+            // Append any remaining text after the last Brioche exchange too
             let rawFull = await MainActor.run { speechService.transcript.trimmingCharacters(in: .whitespacesAndNewlines) }
             let meetingOnly = await MainActor.run { lumen.meetingTranscript.trimmingCharacters(in: .whitespacesAndNewlines) }
             // Build 109: log both transcript sources so we can see WHICH branch
             // uploadMeeting takes and whether either field is empty. This is the
             // single most important data point for diagnosing empty recap emails.
             RecordingDiagnostics.shared.log(.ui, "uploadMeeting: rawFull=\(rawFull.count) chars, meetingOnly=\(meetingOnly.count) chars")
-            // Append any tail text after last Ora exchange
+            // Append any tail text after last Brioche exchange
             let lastEnd = await MainActor.run { lumen.lastOraExchangeEndIndex }
             let tailText: String
             if lastEnd < rawFull.count {
@@ -1134,7 +1134,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
             let attendeesCopy = await MainActor.run { attendees }
             let organizer = await MainActor.run { profileService.userName }
 
-            // transcript is already clean (meetingTranscript strips Ora exchanges in real time)
+            // transcript is already clean (meetingTranscript strips Brioche exchanges in real time)
             let cleanTranscript = transcript
 
             // Ask Groq for a structured summary + action items if we have transcript
@@ -1164,7 +1164,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
             let meetingCost = await GroqUsageTracker.shared.finishMeeting()
             RecordingDiagnostics.shared.log(.ui, "uploadMeeting: AI cost this meeting = $\(String(format: "%.4f", meetingCost)); summary=\(summary != nil), speakers=\(speakerTranscript != nil)")
 
-            // Fall back to Ora Q&A insights if Groq summary failed
+            // Fall back to Brioche Q&A insights if Groq summary failed
             if summary == nil && !insights.isEmpty {
                 summary = insights.map { "Q: \($0.question)\nA: \($0.answer)" }.joined(separator: "\n\n")
             }
@@ -1192,7 +1192,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 // is gone and no sheet can present from it.
                 if !cleanTranscript.isEmpty || summary != nil || !attendeesCopy.isEmpty {
                     let subject = "Meeting Recap - \(meeting.createdAt.formatted(date: .abbreviated, time: .omitted))"
-                    var body = "Meeting Recap — ORA\n"
+                    var body = "Meeting Recap — BRIOCHE\n"
                     body += "Date: \(meeting.createdAt.formatted(date: .long, time: .shortened))\n"
                     if let org = meeting.organizerName, !org.isEmpty { body += "Organizer: \(org)\n" }
                     if !attendeesCopy.isEmpty {
@@ -1206,7 +1206,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                         body += "\n"
                     }
                     if let ins = meeting.insights, !ins.isEmpty {
-                        body += "ORA INSIGHTS\n"
+                        body += "BRIOCHE INSIGHTS\n"
                         for i in ins { body += "Q: \(i.question)\nA: \(i.answer)\n\n" }
                     }
                     // Build 98: prefer speaker-attributed transcript in email; fall back to raw
@@ -1215,7 +1215,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                     } else if !cleanTranscript.isEmpty {
                         body += "FULL TRANSCRIPT\n\(cleanTranscript)\n"
                     }
-                    body += "\n— Sent via ORA · AI Meeting Intelligence"
+                    body += "\n— Sent via BRIOCHE · AI Meeting Intelligence"
                     let recipientEmails = attendeesCopy
                         .map { $0.email.trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty }

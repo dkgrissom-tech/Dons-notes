@@ -113,7 +113,7 @@ struct PlansView: View {
             }
             .padding(.top, 24)
 
-            Text("ORA PLANS")
+            Text("BRIOCHE PLANS")
                 .font(.system(size: 24, weight: .thin, design: .monospaced))
                 .foregroundColor(.white)
                 .shadow(color: LM.Colors.cyan.opacity(0.4), radius: 8)
@@ -412,7 +412,7 @@ struct LUMENPlanCard: View {
                 // CTA
                 HStack {
                     Spacer()
-                    Text(isCurrent ? "Current Plan" : (tier == .free ? "Included" : (isHighlighted ? "Get Ora Pro →" : "Select Plan →")))
+                    Text(isCurrent ? "Current Plan" : (tier == .free ? "Included" : (isHighlighted ? "Get Brioche Pro →" : "Select Plan →")))
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundColor(isCurrent ? LM.Colors.textGhost : (isHighlighted ? .black : LM.Colors.cyan))
                         .padding(.horizontal, 16)

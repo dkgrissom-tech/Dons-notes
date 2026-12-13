@@ -71,7 +71,7 @@ final class SpeechRecognizerService: ObservableObject {
             guard let self = self else { return }
             guard micGranted else {
                 DispatchQueue.main.async {
-                    self.error = "Microphone access denied. Enable in Settings > Ora > Microphone."
+                    self.error = "Microphone access denied. Enable in Settings > Brioche > Microphone."
                     self.isListening = false
                 }
                 return
@@ -89,7 +89,7 @@ final class SpeechRecognizerService: ObservableObject {
                             self.isListening = false
                         }
                     case .denied:
-                        self.error = "Speech recognition denied. Enable in Settings > Ora."
+                        self.error = "Speech recognition denied. Enable in Settings > Brioche."
                     case .restricted:
                         self.error = "Speech recognition restricted on this device."
                     case .notDetermined:
@@ -184,7 +184,7 @@ final class SpeechRecognizerService: ObservableObject {
         } catch {
             // Non-fatal — iOS may have already released it. Log and continue.
             RecordingDiagnostics.shared.log(.error, "forceRestart: setActive(false) failed: \(error)")
-            print("[Ora] forceRestart: setActive(false) failed: \(error)")
+            print("[Brioche] forceRestart: setActive(false) failed: \(error)")
         }
 
         // 3. Wait 500ms for iOS to drop the session, then restart fresh.

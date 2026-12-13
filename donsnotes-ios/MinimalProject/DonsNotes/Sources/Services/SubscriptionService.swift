@@ -65,7 +65,7 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
     // MARK: - Access guards
     var hasPro: Bool { currentTier != .free }
 
-    /// Live Q&A ("Ora …") and cross-meeting Ask Ora are Pro features.
+    /// Live Q&A ("Brioche …") and cross-meeting Ask Brioche are Pro features.
     var canUseOraAI: Bool { hasPro }
 
     /// Free: 2 meetings per calendar month. Pro/Lifetime: unlimited.

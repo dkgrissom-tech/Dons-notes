@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Ora IAP setup/verification via the App Store Connect API.
+"""Brioche (formerly Ora) IAP setup/verification via the App Store Connect API.
 
 Modes:
   inspect  - read-only: list subscription groups, subscriptions, IAPs, agreements hints
   apply    - idempotently create the 3 launch products (never deletes anything)
   verify   - read-only: assert products exist with the right price/period/trial
+  rename   - set App Store name + customer-facing IAP names to the Brioche brand
+             (product IDs and internal reference names are permanent and unchanged)
 
 Products (launch pricing, Dec 2026):
   ora_pro_monthly_999  auto-renewable  ONE_MONTH  $9.99   no trial
@@ -16,15 +18,17 @@ import jwt  # pyjwt
 
 APP_ID = os.environ.get("ASC_APP_ID", "6777510925")
 BASE = "https://api.appstoreconnect.apple.com"
-GROUP_REF = "Ora Pro"
+GROUP_REF = "Ora Pro"          # internal reference name (not shown to customers)
+GROUP_DISPLAY = "Brioche Pro"  # customer-facing group name
+APP_NAMES = ["Brioche", "Brioche: AI Meeting Notes", "Brioche Meeting Notes"]  # tried in order
 SUBS = [
     dict(pid="ora_pro_monthly_999", ref="Ora Pro Monthly 9.99", period="ONE_MONTH", price="9.99",
-         name="Ora Pro Monthly", desc="Unlimited meetings, AI recaps and Ask Ora.", level=1, trial=False),
+         name="Brioche Pro Monthly", desc="Unlimited meetings, AI recaps and Ask Brioche.", level=1, trial=False),
     dict(pid="ora_pro_annual_5999", ref="Ora Pro Annual 59.99", period="ONE_YEAR", price="59.99",
-         name="Ora Pro Annual", desc="Ora Pro for a year. Includes a 7-day free trial.", level=1, trial=True),
+         name="Brioche Pro Annual", desc="Brioche Pro for a year. Includes a 7-day free trial.", level=1, trial=True),
 ]
 LIFETIME = dict(pid="ora_lifetime_149", ref="Ora Lifetime 149 (Founding)", price="149.0",
-                name="Ora Lifetime", desc="One-time founding price. All Pro features, forever.")
+                name="Brioche Lifetime", desc="One-time founding price. All Pro features, forever.")
 
 def token():
     kid = os.environ["APP_STORE_CONNECT_API_KEY_ID"]; iss = os.environ["APP_STORE_CONNECT_ISSUER_ID"]
@@ -91,7 +95,7 @@ def ensure_group():
         "attributes": {"referenceName": GROUP_REF}, "relationships": {"app": rel("apps", APP_ID)}}})
     gid = j["data"]["id"]; print("created group", gid)
     call("POST", "/v1/subscriptionGroupLocalizations", {"data": {"type": "subscriptionGroupLocalizations",
-        "attributes": {"locale": "en-US", "name": "Ora Pro"},
+        "attributes": {"locale": "en-US", "name": GROUP_DISPLAY},
         "relationships": {"subscriptionGroup": rel("subscriptionGroups", gid)}}})
     return gid
 
@@ -164,7 +168,7 @@ def ensure_lifetime(terrs):
         s, j = call("POST", "/v2/inAppPurchases", {"data": {"type": "inAppPurchases", "attributes": {
             "name": spec["ref"], "productId": spec["pid"], "inAppPurchaseType": "NON_CONSUMABLE",
             "familySharable": False,
-            "reviewNote": "One-time founding purchase that unlocks all Ora Pro features permanently."},
+            "reviewNote": "One-time founding purchase that unlocks all Brioche Pro features permanently."},
             "relationships": {"app": rel("apps", APP_ID)}}})
         if s not in (200, 201): sys.exit("failed to create lifetime IAP")
         iid = j["data"]["id"]; print("created iap", iid)
@@ -253,7 +257,7 @@ def screenshots(path):
         print(f"GROUP {g['attributes']['referenceName']} localizations={[(l['attributes']['locale'], l['attributes']['name']) for l in locs]}")
         if g["attributes"]["referenceName"] == GROUP_REF and not locs:
             call("POST", "/v1/subscriptionGroupLocalizations", {"data": {"type": "subscriptionGroupLocalizations",
-                "attributes": {"locale": "en-US", "name": "Ora Pro"},
+                "attributes": {"locale": "en-US", "name": GROUP_DISPLAY},
                 "relationships": {"subscriptionGroup": rel("subscriptionGroups", g["id"])}}})
             print("  added group localization")
         for x in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
@@ -267,6 +271,56 @@ def screenshots(path):
     time.sleep(20)
     inspect()
 
+def patch_loc(typ, loc, attrs):
+    s, j = call("PATCH", f"/v1/{typ}/{loc['id']}", {"data": {"type": typ, "id": loc["id"], "attributes": attrs}})
+    print(f"  {typ} {loc['attributes'].get('locale')}: {attrs} -> {s}")
+    return s in (200, 201)
+
+def rename():
+    ok = True
+    # 1) App Store name (editable appInfo only)
+    infos = get_all(f"/v1/apps/{APP_ID}/appInfos")
+    for info in infos:
+        st = info["attributes"].get("appStoreState") or info["attributes"].get("state")
+        print("appInfo", info["id"], st)
+        for loc in get_all(f"/v1/appInfos/{info['id']}/appInfoLocalizations"):
+            print("  current name:", loc["attributes"].get("locale"), loc["attributes"].get("name"))
+            if loc["attributes"].get("name") in APP_NAMES: continue
+            done = False
+            for nm in APP_NAMES:
+                if patch_loc("appInfoLocalizations", loc, {"name": nm}): done = True; break
+            ok &= done
+    # 2) subscription group + subscriptions
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        for loc in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations"):
+            ok &= patch_loc("subscriptionGroupLocalizations", loc, {"name": GROUP_DISPLAY})
+        subs = {x["attributes"]["productId"]: x["id"] for x in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50")}
+        for spec in SUBS:
+            if spec["pid"] not in subs: continue
+            for loc in get_all(f"/v1/subscriptions/{subs[spec['pid']]}/subscriptionLocalizations"):
+                ok &= patch_loc("subscriptionLocalizations", loc, {"name": spec["name"], "description": spec["desc"]})
+    # 3) lifetime
+    iaps = {x["attributes"]["productId"]: x["id"] for x in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50")}
+    if LIFETIME["pid"] in iaps:
+        for loc in get_all(f"/v2/inAppPurchases/{iaps[LIFETIME['pid']]}/inAppPurchaseLocalizations"):
+            ok &= patch_loc("inAppPurchaseLocalizations", loc, {"name": LIFETIME["name"], "description": LIFETIME["desc"]})
+    # read-back
+    print("--- read-back ---")
+    for info in infos:
+        for loc in get_all(f"/v1/appInfos/{info['id']}/appInfoLocalizations"):
+            print("APP NAME", info["id"], loc["attributes"].get("locale"), repr(loc["attributes"].get("name")))
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        for loc in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations"):
+            print("GROUP NAME", repr(loc["attributes"].get("name")))
+        for x in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
+            for loc in get_all(f"/v1/subscriptions/{x['id']}/subscriptionLocalizations"):
+                print("SUB", x["attributes"]["productId"], x["attributes"].get("state"), repr(loc["attributes"].get("name")))
+    for pid, iid in iaps.items():
+        for loc in get_all(f"/v2/inAppPurchases/{iid}/inAppPurchaseLocalizations"):
+            print("IAP", pid, repr(loc["attributes"].get("name")))
+    inspect()
+    return ok
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "inspect"
     if mode == "inspect": inspect()
@@ -277,4 +331,5 @@ if __name__ == "__main__":
         ensure_lifetime(terrs)
         sys.exit(0 if verify() else 1)
     elif mode == "verify": sys.exit(0 if verify() else 1)
+    elif mode == "rename": sys.exit(0 if rename() else 1)
     elif mode == "screenshot": screenshots(sys.argv[2])
