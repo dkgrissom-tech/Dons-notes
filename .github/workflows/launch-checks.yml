@@ -1,0 +1,32 @@
+name: Launch checks (IAP + Groq cost)
+on:
+  push:
+    branches: ['launch/**']
+    paths: ['scripts/**', '.github/workflows/launch-checks.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'inspect | apply | verify'
+        default: verify
+
+jobs:
+  iap:
+    runs-on: ubuntu-latest
+    env:
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY_PEM: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      # Mode used for branch pushes; dispatch input wins when present.
+      MODE: ${{ github.event.inputs.mode || 'inspect' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - run: python3 scripts/asc_iap.py "$MODE"
+
+  groq-cost:
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/groq_cost_check.py

@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Ora IAP setup/verification via the App Store Connect API.
+
+Modes:
+  inspect  - read-only: list subscription groups, subscriptions, IAPs, agreements hints
+  apply    - idempotently create the 3 launch products (never deletes anything)
+  verify   - read-only: assert products exist with the right price/period/trial
+
+Products (launch pricing, Dec 2026):
+  ora_pro_monthly_999  auto-renewable  ONE_MONTH  $9.99   no trial
+  ora_pro_annual_5999  auto-renewable  ONE_YEAR   $59.99  7-day free trial
+  ora_lifetime_149     non-consumable             $149.00 founding price
+"""
+import os, sys, time, json, urllib.request, urllib.error, urllib.parse
+import jwt  # pyjwt
+
+APP_ID = os.environ.get("ASC_APP_ID", "6777510925")
+BASE = "https://api.appstoreconnect.apple.com"
+GROUP_REF = "Ora Pro"
+SUBS = [
+    dict(pid="ora_pro_monthly_999", ref="Ora Pro Monthly", period="ONE_MONTH", price="9.99",
+         name="Ora Pro Monthly", desc="Unlimited meetings, AI recaps and Ask Ora.", level=1, trial=False),
+    dict(pid="ora_pro_annual_5999", ref="Ora Pro Annual", period="ONE_YEAR", price="59.99",
+         name="Ora Pro Annual", desc="Ora Pro for a year. Includes a 7-day free trial.", level=1, trial=True),
+]
+LIFETIME = dict(pid="ora_lifetime_149", ref="Ora Lifetime (Founding)", price="149.0",
+                name="Ora Lifetime", desc="One-time founding price. All Pro features, forever.")
+
+def token():
+    kid = os.environ["APP_STORE_CONNECT_API_KEY_ID"]; iss = os.environ["APP_STORE_CONNECT_ISSUER_ID"]
+    key = os.environ.get("ASC_KEY_PEM") or open(os.path.expanduser(
+        f"~/.appstoreconnect/private_keys/AuthKey_{kid}.p8")).read()
+    now = int(time.time())
+    return jwt.encode({"iss": iss, "iat": now, "exp": now + 900, "aud": "appstoreconnect-v1"},
+                      key, algorithm="ES256", headers={"kid": kid, "typ": "JWT"})
+
+def call(method, path, body=None, ok=(200, 201, 204), quiet=False):
+    url = path if path.startswith("http") else BASE + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {token()}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            raw = r.read(); return r.status, (json.loads(raw) if raw else {})
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode(errors="replace")
+        if not quiet:
+            print(f"  ! {method} {path} -> {e.code}: {raw[:1500]}")
+        try: return e.code, json.loads(raw)
+        except Exception: return e.code, {"raw": raw}
+
+def get_all(path):
+    out, url = [], path
+    while url:
+        s, j = call("GET", url)
+        if s != 200: return out
+        out += j.get("data", []); url = j.get("links", {}).get("next")
+    return out
+
+def find_price_point(list_path, price):
+    url = list_path
+    while url:
+        s, j = call("GET", url)
+        if s != 200: return None
+        for p in j.get("data", []):
+            if float(p["attributes"]["customerPrice"]) == float(price): return p["id"]
+        url = j.get("links", {}).get("next")
+    return None
+
+def rel(t, i): return {"data": {"type": t, "id": i}}
+
+def inspect():
+    s, app = call("GET", f"/v1/apps/{APP_ID}")
+    print("APP:", s, app.get("data", {}).get("attributes", {}).get("name"), app.get("data", {}).get("attributes", {}).get("bundleId"))
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        print(f"GROUP {g['id']} ref={g['attributes'].get('referenceName')}")
+        for sub in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
+            a = sub["attributes"]
+            print(f"  SUB {sub['id']} {a.get('productId')} {a.get('subscriptionPeriod')} state={a.get('state')}")
+    for iap in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50"):
+        a = iap["attributes"]
+        print(f"IAP {iap['id']} {a.get('productId')} {a.get('inAppPurchaseType')} state={a.get('state')}")
+
+def territories():
+    return [t["id"] for t in get_all("/v1/territories?limit=200")]
+
+def ensure_group():
+    for g in get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50"):
+        if g["attributes"].get("referenceName") == GROUP_REF: return g["id"]
+    s, j = call("POST", "/v1/subscriptionGroups", {"data": {"type": "subscriptionGroups",
+        "attributes": {"referenceName": GROUP_REF}, "relationships": {"app": rel("apps", APP_ID)}}})
+    gid = j["data"]["id"]; print("created group", gid)
+    call("POST", "/v1/subscriptionGroupLocalizations", {"data": {"type": "subscriptionGroupLocalizations",
+        "attributes": {"locale": "en-US", "name": "Ora Pro"},
+        "relationships": {"subscriptionGroup": rel("subscriptionGroups", gid)}}})
+    return gid
+
+def ensure_sub(gid, spec, terrs):
+    existing = {x["attributes"]["productId"]: x for x in get_all(f"/v1/subscriptionGroups/{gid}/subscriptions?limit=50")}
+    if spec["pid"] in existing:
+        sid = existing[spec["pid"]]["id"]; print("sub exists", spec["pid"], sid)
+    else:
+        s, j = call("POST", "/v1/subscriptions", {"data": {"type": "subscriptions", "attributes": {
+            "name": spec["ref"], "productId": spec["pid"], "subscriptionPeriod": spec["period"],
+            "familySharable": False, "groupLevel": spec["level"],
+            "reviewNote": "Unlocks unlimited meetings and AI recaps. Free plan allows 2 meetings per month."},
+            "relationships": {"group": rel("subscriptionGroups", gid)}}})
+        if s not in (200, 201): sys.exit(f"failed to create {spec['pid']}")
+        sid = j["data"]["id"]; print("created sub", spec["pid"], sid)
+    # localization
+    if not get_all(f"/v1/subscriptions/{sid}/subscriptionLocalizations"):
+        call("POST", "/v1/subscriptionLocalizations", {"data": {"type": "subscriptionLocalizations",
+            "attributes": {"locale": "en-US", "name": spec["name"], "description": spec["desc"]},
+            "relationships": {"subscription": rel("subscriptions", sid)}}})
+    # availability
+    s, _ = call("GET", f"/v1/subscriptions/{sid}/subscriptionAvailability", quiet=True)
+    if s != 200:
+        call("POST", "/v1/subscriptionAvailabilities", {"data": {"type": "subscriptionAvailabilities",
+            "attributes": {"availableInNewTerritories": True},
+            "relationships": {"subscription": rel("subscriptions", sid),
+                              "availableTerritories": {"data": [{"type": "territories", "id": t} for t in terrs]}}}})
+    # prices: USA base + Apple equalized prices for every other territory
+    have = {p.get("relationships", {}) and None for p in []}
+    s, pj = call("GET", f"/v1/subscriptions/{sid}/prices?include=territory&limit=200")
+    priced = set()
+    for p in pj.get("data", []):
+        t = p.get("relationships", {}).get("territory", {}).get("data")
+        if t: priced.add(t["id"])
+    usa_pp = find_price_point(f"/v1/subscriptions/{sid}/pricePoints?filter[territory]=USA&limit=200", spec["price"])
+    if not usa_pp: sys.exit(f"no USA price point {spec['price']} for {spec['pid']}")
+    targets = [("USA", usa_pp)]
+    for eq in get_all(f"/v1/subscriptionPricePoints/{usa_pp}/equalizations?include=territory&limit=200"):
+        t = eq.get("relationships", {}).get("territory", {}).get("data", {}).get("id")
+        if t: targets.append((t, eq["id"]))
+    n = 0
+    for t, pp in targets:
+        if t in priced: continue
+        s, _ = call("POST", "/v1/subscriptionPrices", {"data": {"type": "subscriptionPrices",
+            "attributes": {"preserveCurrentPrice": False},
+            "relationships": {"subscription": rel("subscriptions", sid),
+                              "subscriptionPricePoint": rel("subscriptionPricePoints", pp)}}}, quiet=True)
+        if s in (200, 201): n += 1
+    print(f"  prices set: {n} new, {len(priced)} existing, {len(targets)} targets")
+    # 7-day free trial (annual only)
+    if spec["trial"]:
+        offers = get_all(f"/v1/subscriptions/{sid}/introductoryOffers?include=territory&limit=200")
+        offered = {o.get("relationships", {}).get("territory", {}).get("data", {}).get("id") for o in offers}
+        m = 0
+        for t in terrs:
+            if t in offered: continue
+            s, _ = call("POST", "/v1/subscriptionIntroductoryOffers", {"data": {"type": "subscriptionIntroductoryOffers",
+                "attributes": {"duration": "ONE_WEEK", "offerMode": "FREE_TRIAL", "numberOfPeriods": 1},
+                "relationships": {"subscription": rel("subscriptions", sid), "territory": rel("territories", t)}}}, quiet=True)
+            if s in (200, 201): m += 1
+        print(f"  free-trial offers: {m} new, {len(offered)} existing")
+    return sid
+
+def ensure_lifetime(terrs):
+    existing = {x["attributes"]["productId"]: x for x in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50")}
+    spec = LIFETIME
+    if spec["pid"] in existing:
+        iid = existing[spec["pid"]]["id"]; print("iap exists", spec["pid"], iid)
+    else:
+        s, j = call("POST", "/v2/inAppPurchases", {"data": {"type": "inAppPurchases", "attributes": {
+            "name": spec["ref"], "productId": spec["pid"], "inAppPurchaseType": "NON_CONSUMABLE",
+            "familySharable": False,
+            "reviewNote": "One-time founding purchase that unlocks all Ora Pro features permanently."},
+            "relationships": {"app": rel("apps", APP_ID)}}})
+        if s not in (200, 201): sys.exit("failed to create lifetime IAP")
+        iid = j["data"]["id"]; print("created iap", iid)
+    if not get_all(f"/v2/inAppPurchases/{iid}/inAppPurchaseLocalizations"):
+        call("POST", "/v1/inAppPurchaseLocalizations", {"data": {"type": "inAppPurchaseLocalizations",
+            "attributes": {"locale": "en-US", "name": spec["name"], "description": spec["desc"]},
+            "relationships": {"inAppPurchaseV2": rel("inAppPurchases", iid)}}})
+    s, _ = call("GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule", quiet=True)
+    if s != 200:
+        pp = find_price_point(f"/v2/inAppPurchases/{iid}/pricePoints?filter[territory]=USA&limit=200", spec["price"])
+        if not pp: sys.exit("no USA price point for $149")
+        call("POST", "/v1/inAppPurchasePriceSchedules", {"data": {"type": "inAppPurchasePriceSchedules",
+            "relationships": {"inAppPurchase": rel("inAppPurchases", iid), "baseTerritory": rel("territories", "USA"),
+                              "manualPrices": {"data": [{"type": "inAppPurchasePrices", "id": "${p1}"}]}}},
+            "included": [{"type": "inAppPurchasePrices", "id": "${p1}", "attributes": {"startDate": None},
+                          "relationships": {"inAppPurchasePricePoint": rel("inAppPurchasePricePoints", pp)}}]})
+    s, _ = call("GET", f"/v2/inAppPurchases/{iid}/inAppPurchaseAvailability", quiet=True)
+    if s != 200:
+        call("POST", "/v1/inAppPurchaseAvailabilities", {"data": {"type": "inAppPurchaseAvailabilities",
+            "attributes": {"availableInNewTerritories": True},
+            "relationships": {"inAppPurchase": rel("inAppPurchases", iid),
+                              "availableTerritories": {"data": [{"type": "territories", "id": t} for t in terrs]}}}})
+    return iid
+
+def verify():
+    bad = []
+    groups = get_all(f"/v1/apps/{APP_ID}/subscriptionGroups?limit=50")
+    subs = {}
+    for g in groups:
+        for s in get_all(f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50"):
+            subs[s["attributes"]["productId"]] = s
+    for spec in SUBS:
+        s = subs.get(spec["pid"])
+        if not s: bad.append(f"missing {spec['pid']}"); continue
+        a = s["attributes"]
+        if a["subscriptionPeriod"] != spec["period"]: bad.append(f"{spec['pid']} period {a['subscriptionPeriod']}")
+        _, pj = call("GET", f"/v1/subscriptions/{s['id']}/prices?filter[territory]=USA&include=subscriptionPricePoint")
+        usd = [i["attributes"]["customerPrice"] for i in pj.get("included", []) if i["type"] == "subscriptionPricePoints"]
+        if not any(float(u) == float(spec["price"]) for u in usd): bad.append(f"{spec['pid']} USA price {usd}")
+        offers = get_all(f"/v1/subscriptions/{s['id']}/introductoryOffers?limit=200")
+        if spec["trial"] and not any(o["attributes"]["offerMode"] == "FREE_TRIAL" and o["attributes"]["duration"] == "ONE_WEEK" for o in offers):
+            bad.append(f"{spec['pid']} missing 7-day trial")
+        if not spec["trial"] and offers: bad.append(f"{spec['pid']} has unexpected intro offers ({len(offers)})")
+        print(f"OK? {spec['pid']} state={a.get('state')} usd={usd} offers={len(offers)}")
+    iaps = {x["attributes"]["productId"]: x for x in get_all(f"/v1/apps/{APP_ID}/inAppPurchasesV2?limit=50")}
+    l = iaps.get(LIFETIME["pid"])
+    if not l: bad.append("missing ora_lifetime_149")
+    else: print(f"OK? {LIFETIME['pid']} type={l['attributes']['inAppPurchaseType']} state={l['attributes'].get('state')}")
+    print("VERIFY:", "PASS" if not bad else "FAIL " + "; ".join(bad))
+    return not bad
+
+if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else "inspect"
+    if mode == "inspect": inspect()
+    elif mode == "apply":
+        terrs = territories(); print("territories:", len(terrs))
+        gid = ensure_group()
+        for spec in SUBS: ensure_sub(gid, spec, terrs)
+        ensure_lifetime(terrs)
+        sys.exit(0 if verify() else 1)
+    elif mode == "verify": sys.exit(0 if verify() else 1)
