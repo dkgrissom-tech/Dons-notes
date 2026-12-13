@@ -202,7 +202,10 @@ struct MeetingListView<T: APIServiceProtocol>: View {
                                 .foregroundColor(showArchived ? LM.Colors.cyan : LM.Colors.textSecondary)
                         }
                         // Ask Ora — cross-meeting memory
-                        Button(action: { isShowingAskOra = true }) {
+                        Button(action: {
+                            if SubscriptionService.shared.hasPro { isShowingAskOra = true }
+                            else { isShowingPricing = true }
+                        }) {
                             Image(systemName: "brain.head.profile")
                                 .font(LM.Fonts.text(17))
                                 .foregroundColor(LM.Colors.cyan)

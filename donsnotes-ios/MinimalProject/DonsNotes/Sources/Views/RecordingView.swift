@@ -676,6 +676,12 @@ struct RecordingView<T: APIServiceProtocol>: View {
         // The ring buffer caps at 500 entries so this can't grow unbounded.
         RecordingDiagnostics.shared.log(.info, "====== SESSION BOUNDARY — previous meeting ended above / new startRecording() below ======")
         RecordingDiagnostics.shared.log(.info, "====== startRecording() called — fresh meeting ======")
+        // Free plan: 2 meetings per calendar month. Pro/Lifetime are unlimited.
+        guard SubscriptionService.shared.canStartMeeting else {
+            RecordingDiagnostics.shared.log(.info, "startRecording blocked — free monthly limit reached")
+            lumen.isShowingPaywall = true
+            return
+        }
         // Stop any active attendee voice inputs — they hold AVAudioSession
         // and will crash SpeechRecognizerService.startListening() if still active.
         voiceInput.stop()
@@ -687,6 +693,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
     }
 
     func _startRecordingImpl() {
+        if !SubscriptionService.shared.hasPro { MeetingQuota.shared.recordMeetingStarted() }
         lumen.reset()                       // clears word count, buffers, sets orbState=.idle
         lumen.orbState = .listening         // override immediately AFTER reset
         speechService.startListening()

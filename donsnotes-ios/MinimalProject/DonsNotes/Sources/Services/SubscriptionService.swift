@@ -2,43 +2,57 @@ import Foundation
 import StoreKit
 
 // MARK: - Product IDs
-// These must exactly match the In-App Purchase IDs created in App Store Connect
+// Must exactly match the products in App Store Connect (created by scripts/asc_iap.py).
 enum LUMENProductID: String, CaseIterable {
-    case pro        = "com.donsnotes.app.pro.monthly"
-    case oraPro   = "com.donsnotes.app.orapro.monthly"
-    case lifetime   = "com.donsnotes.app.lifetime"
+    case proMonthly = "ora_pro_monthly_999"   // auto-renewable, 1 month, $9.99, no trial
+    case proAnnual  = "ora_pro_annual_5999"   // auto-renewable, 1 year, $59.99, 7-day free trial
+    case lifetime   = "ora_lifetime_149"      // non-consumable, $149 founding price
 
     var tier: SubscriptionTier {
         switch self {
-        case .pro:      return .pro
-        case .oraPro: return .oraPro
-        case .lifetime: return .lifetime
+        case .proMonthly, .proAnnual: return .pro
+        case .lifetime:               return .lifetime
+        }
+    }
+
+    var fallbackPrice: String {
+        switch self {
+        case .proMonthly: return "$9.99"
+        case .proAnnual:  return "$59.99"
+        case .lifetime:   return "$149"
         }
     }
 }
 
+// MARK: - Sandbox proof record (read-only; shown in Plans when not Production)
+struct PurchaseProof: Identifiable {
+    let id: UInt64              // transaction id
+    let productID: String
+    let environment: String     // "Sandbox" / "Xcode" / "Production"
+    let purchaseDate: Date
+    let expirationDate: Date?
+    let isTrial: Bool
+}
+
 // MARK: - SubscriptionService (StoreKit 2)
-// Not @MainActor — keeps it readable from nonisolated contexts (e.g. LUMENService).
-// All @Published mutations happen on the main thread via DispatchQueue.main.async.
+// Entitlement comes ONLY from verified StoreKit transactions. There is no
+// owner/developer bypass and no client-side unlock.
 class SubscriptionService: ObservableObject, @unchecked Sendable {
     static let shared = SubscriptionService()
 
     @Published var currentTier: SubscriptionTier = .free
-    @Published var isOwner: Bool = false
     @Published var products: [Product] = []
     @Published var isPurchasing: Bool = false
     @Published var purchaseError: String? = nil
     @Published var isLoadingProducts: Bool = true
+    @Published var proofs: [PurchaseProof] = []
+    @Published var isEligibleForAnnualTrial: Bool = true
 
-    private let ownerKey = "is_owner_bypass"
     private var transactionListenerTask: Task<Void, Never>?
 
     private init() {
-        let ownerSaved = UserDefaults.standard.bool(forKey: ownerKey)
-        if ownerSaved {
-            isOwner = true
-            currentTier = .oraPro
-        }
+        // Clean up the retired owner-bypass flag from older builds.
+        UserDefaults.standard.removeObject(forKey: "is_owner_bypass")
         transactionListenerTask = listenForTransactions()
         Task {
             await loadProducts()
@@ -46,38 +60,38 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
         }
     }
 
-    deinit {
-        transactionListenerTask?.cancel()
-    }
+    deinit { transactionListenerTask?.cancel() }
 
-    // MARK: - Access guard (readable from any context — just a computed var on stored props)
-    var canUseOraAI: Bool {
-        // IAPs are not yet live in App Store Connect — grant everyone full access
-        // until subscriptions are created and ready to sell.
-        // TODO: Remove this line when IAPs go live.
-        return true
-    }
+    // MARK: - Access guards
+    var hasPro: Bool { currentTier != .free }
 
-    var canTranscribeMore: Bool { true }
+    /// Live Q&A ("Ora …") and cross-meeting Ask Ora are Pro features.
+    var canUseOraAI: Bool { hasPro }
+
+    /// Free: 2 meetings per calendar month. Pro/Lifetime: unlimited.
+    var canStartMeeting: Bool { hasPro || MeetingQuota.shared.remainingFree > 0 }
+
+    var canTranscribeMore: Bool { canStartMeeting }
 
     // MARK: - Load Products
     func loadProducts() async {
         DispatchQueue.main.async { self.isLoadingProducts = true }
         do {
-            let ids = LUMENProductID.allCases.map(\.rawValue)
-            // Product.products(for:) throws if App Store is unreachable or IAPs not yet created.
-            // Catch everything — missing IAPs are not a fatal error.
-            let fetched = try await Product.products(for: ids)
-            let sorted = fetched.sorted { a, b in
-                let order = LUMENProductID.allCases.map(\.rawValue)
-                return (order.firstIndex(of: a.id) ?? 99) < (order.firstIndex(of: b.id) ?? 99)
+            let order = LUMENProductID.allCases.map(\.rawValue)
+            let fetched = try await Product.products(for: order)
+            let sorted = fetched.sorted { (order.firstIndex(of: $0.id) ?? 99) < (order.firstIndex(of: $1.id) ?? 99) }
+            var trialEligible = true
+            if let annual = sorted.first(where: { $0.id == LUMENProductID.proAnnual.rawValue }),
+               let sub = annual.subscription {
+                trialEligible = await sub.isEligibleForIntroOffer
             }
+            let eligible = trialEligible
             DispatchQueue.main.async {
                 self.products = sorted
+                self.isEligibleForAnnualTrial = eligible
                 self.isLoadingProducts = false
             }
         } catch {
-            // Not fatal — IAPs may not be configured yet. App continues normally.
             DispatchQueue.main.async {
                 self.products = []
                 self.isLoadingProducts = false
@@ -85,16 +99,19 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
         }
     }
 
+    func product(_ id: LUMENProductID) -> Product? { products.first { $0.id == id.rawValue } }
+
     // MARK: - Purchase
     func purchase(_ productID: LUMENProductID) async {
         guard !isPurchasing else { return }
         DispatchQueue.main.async { self.isPurchasing = true; self.purchaseError = nil }
 
-        guard let product = products.first(where: { $0.id == productID.rawValue }) else {
+        guard let product = product(productID) else {
             DispatchQueue.main.async {
-                self.purchaseError = "Product unavailable. Please try again."
+                self.purchaseError = "This plan isn't available yet. Please try again in a moment."
                 self.isPurchasing = false
             }
+            await loadProducts()
             return
         }
 
@@ -103,12 +120,9 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
             switch result {
             case .success(let verification):
                 let transaction = try checkVerified(verification)
-                let newTier = LUMENProductID(rawValue: transaction.productID)?.tier ?? .free
-                DispatchQueue.main.async {
-                    if newTier > self.currentTier { self.currentTier = newTier }
-                    self.isPurchasing = false
-                }
                 await transaction.finish()
+                await refreshEntitlements()
+                DispatchQueue.main.async { self.isPurchasing = false }
             case .userCancelled:
                 DispatchQueue.main.async { self.isPurchasing = false }
             case .pending:
@@ -132,31 +146,56 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
         DispatchQueue.main.async { self.isPurchasing = true; self.purchaseError = nil }
         do {
             try await AppStore.sync()
-            await refreshEntitlements()
         } catch {
-            DispatchQueue.main.async {
-                self.purchaseError = "Restore failed: \(error.localizedDescription)"
-            }
+            DispatchQueue.main.async { self.purchaseError = "Restore failed: \(error.localizedDescription)" }
         }
+        await refreshEntitlements()
         DispatchQueue.main.async { self.isPurchasing = false }
     }
 
-    // MARK: - Entitlement Refresh
+    // MARK: - Entitlement Refresh (source of truth)
     func refreshEntitlements() async {
-        guard !isOwner else { return }
-        var highestTier: SubscriptionTier = .free
-        do {
-            for await result in Transaction.currentEntitlements {
-                guard let transaction = try? checkVerified(result) else { continue }
-                if !transaction.isUpgraded {
-                    if let pid = LUMENProductID(rawValue: transaction.productID) {
-                        highestTier = max(highestTier, pid.tier)
-                    }
-                }
+        var highest: SubscriptionTier = .free
+        var found: [PurchaseProof] = []
+        for await result in Transaction.currentEntitlements {
+            guard let t = try? checkVerified(result) else { continue }
+            guard t.revocationDate == nil else { continue }
+            if let exp = t.expirationDate, exp < Date() { continue }
+            guard let pid = LUMENProductID(rawValue: t.productID) else { continue }
+            highest = max(highest, pid.tier)
+            found.append(Self.proof(from: t))
+        }
+        let tier = highest
+        let p = found
+        DispatchQueue.main.async {
+            self.currentTier = tier
+            self.proofs = p
+        }
+    }
+
+    private static func proof(from t: Transaction) -> PurchaseProof {
+        var env = "Unknown"
+        if #available(iOS 16.0, *) {
+            switch t.environment {
+            case .production: env = "Production"
+            case .sandbox:    env = "Sandbox"
+            case .xcode:      env = "Xcode"
+            default:          env = t.environment.rawValue
             }
         }
-        let tier = highestTier
-        DispatchQueue.main.async { self.currentTier = tier }
+        var trial = false
+        if #available(iOS 17.2, *) {
+            trial = t.offer?.type == .introductory
+        } else {
+            trial = t.offerType == .introductory
+        }
+        return PurchaseProof(id: t.id, productID: t.productID, environment: env,
+                             purchaseDate: t.purchaseDate, expirationDate: t.expirationDate, isTrial: trial)
+    }
+
+    /// True when running from TestFlight / Xcode (sandbox receipts), never in App Store builds.
+    var isSandboxBuild: Bool {
+        Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
     }
 
     // MARK: - Transaction Listener
@@ -165,28 +204,15 @@ class SubscriptionService: ObservableObject, @unchecked Sendable {
             for await result in Transaction.updates {
                 guard let self else { return }
                 guard let transaction = try? self.checkVerified(result) else { continue }
-                if let pid = LUMENProductID(rawValue: transaction.productID) {
-                    let newTier = pid.tier
-                    DispatchQueue.main.async {
-                        if newTier > self.currentTier { self.currentTier = newTier }
-                    }
-                }
                 await transaction.finish()
+                await self.refreshEntitlements()
             }
         }
     }
 
-    // MARK: - Owner Bypass
-    func setOwnerBypass(_ enabled: Bool) {
-        isOwner = enabled
-        UserDefaults.standard.set(enabled, forKey: ownerKey)
-        currentTier = enabled ? .oraPro : .free
-        if !enabled { Task { await refreshEntitlements() } }
-    }
-
     // MARK: - Display Price
     func price(for productID: LUMENProductID) -> String {
-        products.first(where: { $0.id == productID.rawValue })?.displayPrice ?? productID.tier.price
+        product(productID)?.displayPrice ?? productID.fallbackPrice
     }
 
     // MARK: - Verification
@@ -204,11 +230,8 @@ extension SubscriptionTier: Comparable {
         switch self {
         case .free:     return 0
         case .pro:      return 1
-        case .oraPro: return 2
-        case .lifetime: return 3
+        case .lifetime: return 2
         }
     }
-    static func < (lhs: SubscriptionTier, rhs: SubscriptionTier) -> Bool {
-        lhs.rank < rhs.rank
-    }
+    static func < (lhs: SubscriptionTier, rhs: SubscriptionTier) -> Bool { lhs.rank < rhs.rank }
 }

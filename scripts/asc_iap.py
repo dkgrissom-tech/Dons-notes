@@ -102,7 +102,7 @@ def ensure_sub(gid, spec, terrs):
     else:
         s, j = call("POST", "/v1/subscriptions", {"data": {"type": "subscriptions", "attributes": {
             "name": spec["ref"], "productId": spec["pid"], "subscriptionPeriod": spec["period"],
-            "familySharable": False, "groupLevel": spec["level"],
+            "familySharable": False,
             "reviewNote": "Unlocks unlimited meetings and AI recaps. Free plan allows 2 meetings per month."},
             "relationships": {"group": rel("subscriptionGroups", gid)}}})
         if s not in (200, 201): sys.exit(f"failed to create {spec['pid']}")

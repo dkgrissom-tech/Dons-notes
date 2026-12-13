@@ -10,7 +10,7 @@ PRICE_IN, PRICE_OUT = 0.33, 0.71   # $/1M tokens, console.groq.com/docs/models (
 def post(body):
     req = urllib.request.Request("https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(body).encode(), method="POST",
-        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"})
+        headers={"Authorization": f"Bearer {KEY}", "Content-Type": "application/json", "User-Agent": "Ora-launch-check/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r: return r.status, json.loads(r.read())
     except urllib.error.HTTPError as e: return e.code, e.read().decode()[:600]
