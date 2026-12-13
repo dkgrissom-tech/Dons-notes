@@ -1,44 +1,51 @@
-# Lumen — Privacy Policy
+# Ora — Privacy Policy
 
-**Last updated: June 2026**
+**Last updated: December 13, 2026**
 
-## What We Collect
+Ora has no accounts, no backend server and no analytics or advertising SDKs. Recordings, transcripts, meetings and contacts are stored only on your device. This page describes everything that leaves the device, and when.
 
-Lumen is designed with privacy at its core. Here is exactly what happens with your data:
+## What leaves your device
 
-**Audio recordings:** Recorded on-device. Not uploaded to any server unless you explicitly choose to save a meeting. Audio is stored locally in your app's private container.
+| Data | Sent to | When | Why |
+|---|---|---|---|
+| Live microphone audio while recording | Apple (Speech framework) | During recording | Live transcript and the "Ora" wake word. Apple may process speech on-device or on Apple servers depending on device and language. [Apple privacy](https://www.apple.com/legal/privacy/) |
+| Meeting transcript text (up to ~100,000 characters), attendee names and your display name | Groq (AI inference) | When you stop a meeting | AI recap, action items and speaker labels |
+| Your question plus recent transcript text (~3,000 characters) | Groq | When you ask Ora during a meeting (Ora Pro) | Live answer |
+| Summaries and transcripts of your saved meetings | Groq | When you use Ask Ora across meetings (Ora Pro) | Answer about past meetings |
+| Meeting summary, action items and attendee names | Groq | When you tap Draft Follow-Up | Follow-up email draft |
+| Text of Ora's spoken answer | ElevenLabs | When voice replies are on and Ora answers aloud (Ora Pro) | Text-to-speech audio |
+| Recap email (summary, action items, transcript, attendee emails) | Your mail provider, via Apple Mail | Only when you review the draft and tap Send | Sending the recap you approved |
+| Purchase information | Apple (StoreKit) | When you buy or restore | Subscriptions and Lifetime purchase |
 
-**Transcripts:** Generated on-device using Apple's Speech framework. Sent to our backend only when you save a meeting or request an AI summary.
+Groq [privacy policy](https://groq.com/privacy-policy/) · ElevenLabs [privacy policy](https://elevenlabs.io/privacy)
 
-**AI queries:** When you use LUMEN AI (tap-to-ask), your question and meeting context are sent to Anthropic's Claude API to generate a response. Anthropic's privacy policy applies to this data. We do not store your queries on our servers.
+## What does not leave your device
 
-**Voice responses:** Text responses are sent to ElevenLabs to generate audio. ElevenLabs' privacy policy applies. Audio responses are streamed and not stored.
+- **Audio recordings (.m4a files).** They are never uploaded. They leave only if you tap Share Audio File and choose where to send them.
+- **Your saved contacts and meeting list.**
+- **Usage counters** (meetings this month, AI call counts). These stay on-device.
+- **No account, email address, location, device advertising ID or analytics** are collected by Ora.
 
-**Subscription status:** Managed entirely through Apple's StoreKit. We never see your payment information.
+## AI providers
 
-**No account required:** Lumen does not require you to create an account. There is no user database.
+Transcript text is sent to Groq over HTTPS for processing. Ora does not keep a copy on any server because Ora has no server. See Groq's privacy policy for how it handles API data.
 
-## What We Don't Collect
+## Recap emails
 
-- We don't collect your name, email, or any personal identifier
-- We don't sell your data to third parties — ever
-- We don't use your meeting content to train AI models
-- We don't track your location
+Ora never sends email automatically. After a meeting, it prepares a **draft ready to send**, addressed to your attendees. Nothing is sent until you review it and tap Send.
 
-## Third-Party Services
+## Subscriptions
 
-- **Anthropic (Claude API):** AI responses. [Privacy Policy](https://www.anthropic.com/privacy)
-- **ElevenLabs:** Voice synthesis. [Privacy Policy](https://elevenlabs.io/privacy)
-- **Apple Speech Framework:** On-device transcription.
+Payments are handled entirely by Apple. Ora never sees your payment details.
 
-## Data Retention
+## Data retention and deletion
 
-Meeting recordings and transcripts are stored locally on your device until you delete them. If you delete the app, all local data is removed.
+Everything stays on your device until you delete a meeting or the app. Deleting the app removes all Ora data from the device.
 
 ## Children
 
-Lumen is not directed at children under 13.
+Ora is not directed at children under 13.
 
 ## Contact
 
-Questions? Open an issue at https://github.com/dkgrissom-tech/Dons-notes or email dkgrissom@gmail.com.
+dkgrissom@gmail.com

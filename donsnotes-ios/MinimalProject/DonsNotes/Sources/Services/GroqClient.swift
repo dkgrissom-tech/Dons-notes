@@ -1,8 +1,8 @@
 import Foundation
 
 /// Direct Groq API client. Replaces the Railway backend entirely.
-/// Free tier: ~14,400 chat requests/day, ~7,200 transcription requests/day.
-/// Free tier docs: https://console.groq.com/docs/rate-limits
+/// Runs on Groq's paid Developer plan (the free plan's 8K tokens/minute cap
+/// cannot fit one 30-minute meeting summary + speaker pass).
 enum GroqClient {
 
     // MARK: - Errors
@@ -47,6 +47,7 @@ enum GroqClient {
     static func chat(messages: [ChatMessage],
                      model: String = Config.groqModel,
                      temperature: Double = 0.3,
+                     maxCompletionTokens: Int = 2000,
                      timeoutSeconds: TimeInterval = 20) async throws -> String {
         let key = Config.groqKey
         guard !key.isEmpty else { throw GroqError.missingAPIKey }
@@ -61,8 +62,14 @@ enum GroqClient {
             let model: String
             let messages: [ChatMessage]
             let temperature: Double
+            let max_completion_tokens: Int
+            let reasoning_effort: String
+            let include_reasoning: Bool
         }
-        let body = Body(model: model, messages: messages, temperature: temperature)
+        // gpt-oss is a reasoning model: keep reasoning short and out of the content.
+        let body = Body(model: model, messages: messages, temperature: temperature,
+                        max_completion_tokens: maxCompletionTokens,
+                        reasoning_effort: "low", include_reasoning: false)
         request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -70,10 +77,12 @@ enum GroqClient {
 
         struct ChatResponse: Decodable {
             struct Choice: Decodable {
-                struct Message: Decodable { let content: String }
+                struct Message: Decodable { let content: String? }
                 let message: Message
             }
+            struct Usage: Decodable { let prompt_tokens: Int; let completion_tokens: Int }
             let choices: [Choice]
+            let usage: Usage?
         }
 
         guard let parsed = try? JSONDecoder().decode(ChatResponse.self, from: data),
@@ -81,10 +90,13 @@ enum GroqClient {
             throw GroqError.decodingFailed
         }
 
-        // Telemetry — increments local usage counter
-        await GroqUsageTracker.shared.recordChatCall()
+        // Telemetry — local call counter + token/cost meter
+        await GroqUsageTracker.shared.recordChatCall(
+            promptTokens: parsed.usage?.prompt_tokens ?? 0,
+            completionTokens: parsed.usage?.completion_tokens ?? 0)
 
-        return first.message.content
+        guard let content = first.message.content, !content.isEmpty else { throw GroqError.decodingFailed }
+        return content
     }
 
     // MARK: - Transcription (replaces backend Whisper step)
@@ -185,7 +197,8 @@ enum GroqClient {
                 .init(role: "user", content: user)
             ],
             temperature: 0.1,
-            timeoutSeconds: 40
+            maxCompletionTokens: 24000,
+            timeoutSeconds: 90
         )
 
         let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines)

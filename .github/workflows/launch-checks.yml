@@ -17,7 +17,7 @@ jobs:
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       ASC_KEY_PEM: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
       # Mode used for branch pushes; dispatch input wins when present.
-      MODE: ${{ github.event.inputs.mode || 'inspect' }}
+      MODE: ${{ github.event.inputs.mode || 'apply' }}
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q pyjwt cryptography

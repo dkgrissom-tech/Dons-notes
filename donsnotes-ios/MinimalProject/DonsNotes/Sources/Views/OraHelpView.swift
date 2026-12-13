@@ -68,7 +68,7 @@ struct OraHelpView: View {
                                          detail: "The cyan circle in the top-right corner of your meetings list opens a new recording session."),
                                 HelpStep(icon: "person.badge.plus", color: LM.Colors.cyan,
                                          title: "Add attendees (optional)",
-                                         detail: "Type a name and email, then tap Add — or tap a saved contact from Quick Add at the top. Attendees appear in your recap email automatically."),
+                                         detail: "Type a name and email, then tap Add — or tap a saved contact from Quick Add at the top. Attendees are pre-filled on your recap draft."),
                                 HelpStep(icon: "mic.fill", color: .green,
                                          title: "Tap Start Recording",
                                          detail: "Ora begins capturing everything. The timer starts and you'll see the live orb. No bot joins your call — Ora runs entirely on your device."),
@@ -133,11 +133,11 @@ struct OraHelpView: View {
                                          title: "Tap Stop Recording",
                                          detail: "Ora immediately starts transcribing and summarizing. You'll see a processing spinner — this usually takes 15–30 seconds."),
                                 HelpStep(icon: "envelope.fill", color: LM.Colors.cyan,
-                                         title: "Recap email is sent automatically",
-                                         detail: "As soon as Ora finishes, a full recap email fires to everyone you listed as an attendee. It includes the summary, action items, Ora Insights, and the full transcript."),
+                                         title: "Recap draft ready to send",
+                                         detail: "When Ora finishes, it opens a recap email draft addressed to everyone you listed as an attendee, with the summary, action items, Ora Insights, and the full transcript. Nothing is sent until you review it and tap Send."),
                                 HelpStep(icon: "checkmark.circle", color: .green,
-                                         title: "Status turns to Email Sent",
-                                         detail: "The badge on your meeting card turns green and shows \"Email Sent\" once the recap has been delivered."),
+                                         title: "Status shows Draft ready to send",
+                                         detail: "The badge on your meeting card turns green and shows \"Draft ready to send\". Open the meeting anytime and tap Review & Send Recap Draft."),
                             ]
                         )
 
@@ -166,7 +166,7 @@ struct OraHelpView: View {
                                          detail: "Every word, scrollable. Long-press any text to copy a passage. Use the search bar on the meetings list to find specific words across all your meetings."),
                                 HelpStep(icon: "person.2.fill", color: LM.Colors.cyan,
                                          title: "Speaker ID",
-                                         detail: "When attendees are added before the meeting, Ora automatically identifies who said what. The transcript shows each turn as \"Name: text\" with names highlighted in cyan — and a SPEAKERS badge appears at the top of the transcript card. The recap email also sends the attributed version so everyone sees who said what."),
+                                         detail: "When attendees are added before the meeting, Ora automatically identifies who said what. The transcript shows each turn as \"Name: text\" with names highlighted in cyan — and a SPEAKERS badge appears at the top of the transcript card. The recap draft also includes the attributed version so everyone sees who said what."),
                             ]
                         )
 
@@ -284,15 +284,12 @@ struct OraHelpView: View {
                                 HelpStep(icon: "person.circle", color: LM.Colors.textSecondary,
                                          title: "Open Profile",
                                          detail: "Tap the person icon in the top-right of your meetings list. Set your display name — it appears as the organizer on every recap email."),
-                                HelpStep(icon: "gift.fill", color: LM.Colors.cyan,
-                                         title: "Refer a friend",
-                                         detail: "Share your 6-character referral code. When a friend enters it, they get 30 days of Ora Pro free — and so do you. Tap Copy or Share to send your code."),
                                 HelpStep(icon: "chart.bar.fill", color: LM.Colors.textSecondary,
-                                         title: "Ora Usage",
-                                         detail: "See how many chat calls and transcriptions you've used today. Ora runs on Groq's free tier — limits reset daily. You'll almost never hit them in normal use."),
+                                         title: "Usage",
+                                         detail: "On the Free plan, see how many of your 2 meetings this month you've used. The count resets on the 1st."),
                                 HelpStep(icon: "creditcard.fill", color: LM.Colors.cyan,
                                          title: "Upgrade to Ora Pro",
-                                         detail: "Tap View Plans & Pricing to see subscription options. Ora Pro removes limits and unlocks advanced features. Tap Restore Purchases if you've already subscribed on another device."),
+                                         detail: "Tap View Plans & Pricing to see subscription options. Free includes 2 meetings a month. Ora Pro ($9.99/month, or $59.99/year with a 7-day free trial) adds unlimited meetings and Ask Ora. Lifetime is a one-time $149 founding price. Tap Restore Purchases if you've already subscribed on another device."),
                             ]
                         )
                     }
@@ -303,7 +300,7 @@ struct OraHelpView: View {
                             LUMENSectionHeader(title: "Pro Tips", icon: "lightbulb.fill", color: .yellow)
                             VStack(alignment: .leading, spacing: 10) {
                                 TipRow(text: "You don't tap to activate Ora — just say \"Ora\" and it wakes up mid-meeting.")
-                                TipRow(text: "Add attendees before starting so the recap email fires automatically when you stop.")
+                                TipRow(text: "Add attendees before starting so the recap draft is pre-addressed when you stop.")
                                 TipRow(text: "Use Repeat Meeting for weekly standups — same team, no setup, brief appears instantly.")
                                 TipRow(text: "Draft Follow-Up Email is fastest way to send action items after a client call.")
                                 TipRow(text: "Ask Ora (brain icon) is your meeting memory — use it before any follow-up to catch what was decided.")

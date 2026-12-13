@@ -349,9 +349,9 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                                 .disabled(isDraftingFollowUp)
                             }
                             LUMENButton(
-                                title: isSendingEmail ? "Sending..."
-                                    : emailSentConfirmation ? "Summary Sent!"
-                                    : (meeting.status == .sent ? "Resend Recap Email" : "Send Recap Email"),
+                                title: isSendingEmail ? "Opening draft..."
+                                    : emailSentConfirmation ? "Draft opened"
+                                    : "Review & Send Recap Draft",
                                 icon: isSendingEmail ? "paperplane.fill"
                                     : emailSentConfirmation ? "checkmark.circle.fill"
                                     : "envelope.fill",

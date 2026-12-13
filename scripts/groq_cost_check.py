@@ -42,8 +42,12 @@ calls = {
                             {"role": "user", "content": f"Speakers present: Don, Sarah, Mike\n\nRaw transcript:\n{transcript}"}]},
 }
 tot_in = tot_out = 0
+import time
 for k, body in calls.items():
-    s, j = post(body)
+    for attempt in range(4):
+        s, j = post(body)
+        if s != 429: break
+        print(k, "429 (free-tier TPM) — waiting 65s"); time.sleep(65)
     if s != 200: print(k, "FAILED", s, j); continue
     u = j["usage"]; tot_in += u["prompt_tokens"]; tot_out += u["completion_tokens"]
     content = j["choices"][0]["message"].get("content") or ""

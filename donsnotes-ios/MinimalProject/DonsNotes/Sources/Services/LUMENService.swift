@@ -70,7 +70,6 @@ final class LUMENService: ObservableObject {
     private let elevenLabsKey = Config.elevenLabsKey
     private let elevenLabsVoiceId = Config.elevenLabsVoiceId
 
-    // Groq — free tier, OpenAI-compatible, zero cost per user
     private let groqKey = Config.groqKey
     private let groqModel = Config.groqModel
 
@@ -373,41 +372,16 @@ final class LUMENService: ObservableObject {
         }
     }
 
-    // Groq API — OpenAI-compatible, free tier, no cost to you or the user
+    // Live Q&A — routed through GroqClient so model, params and cost tracking stay in one place.
     private func askGroq(question: String, context: String) async throws -> String {
-        let url = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(groqKey)", forHTTPHeaderField: "Authorization")
-
         let systemPrompt = "You are ORA, an AI meeting assistant. Answer in ONE sentence, 20 words max. Be direct. No filler phrases."
         let userMessage = context.isEmpty
             ? question
             : "Meeting transcript:\n\(context.prefix(3000))\n\nQuestion: \(question)"
-
-        let body: [String: Any] = [
-            "model": groqModel,
-            "max_tokens": 80,
-            "messages": [
-                ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": userMessage]
-            ]
-        ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-            let bodyStr = String(data: data, encoding: .utf8) ?? ""
-            throw NSError(domain: "LUMENService", code: statusCode,
-                          userInfo: [NSLocalizedDescriptionKey: "Groq HTTP \(statusCode): \(bodyStr.prefix(200))"])
-        }
-
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let choices = json?["choices"] as? [[String: Any]]
-        let message = choices?.first?["message"] as? [String: Any]
-        return (message?["content"] as? String) ?? "I couldn't generate a response."
+        return try await GroqClient.chat(messages: [
+            .init(role: "system", content: systemPrompt),
+            .init(role: "user", content: userMessage)
+        ], temperature: 0.3, maxCompletionTokens: 400, timeoutSeconds: 20)
     }
 
     // MARK: - ElevenLabs TTS
