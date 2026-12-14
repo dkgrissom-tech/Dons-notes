@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Ora Help / Tutorial
+// MARK: - Brioche Help / Tutorial
 // Accessible from the Profile screen (? button in toolbar).
 // Covers every feature in the app — always available, no first-launch gating.
 
@@ -42,11 +42,11 @@ struct OraHelpView: View {
                                 .foregroundColor(LM.Colors.cyan)
                                 .shadow(color: LM.Colors.cyan.opacity(0.8), radius: 8)
                         }
-                        Text("ORA GUIDE")
+                        Text("BRIOCHE GUIDE")
                             .font(LM.Fonts.mono(13, weight: .bold))
                             .foregroundColor(LM.Colors.cyan)
                             .tracking(4)
-                        Text("Everything Ora can do — in one place")
+                        Text("Everything Brioche can do — in one place")
                             .font(LM.Fonts.text(13))
                             .foregroundColor(LM.Colors.textTertiary)
                     }
@@ -68,19 +68,19 @@ struct OraHelpView: View {
                                          detail: "The cyan circle in the top-right corner of your meetings list opens a new recording session."),
                                 HelpStep(icon: "person.badge.plus", color: LM.Colors.cyan,
                                          title: "Add attendees (optional)",
-                                         detail: "Type a name and email, then tap Add — or tap a saved contact from Quick Add at the top. Attendees appear in your recap email automatically."),
+                                         detail: "Type a name and email, then tap Add — or tap a saved contact from Quick Add at the top. Attendees are pre-filled on your recap draft."),
                                 HelpStep(icon: "mic.fill", color: .green,
                                          title: "Tap Start Recording",
-                                         detail: "Ora begins capturing everything. The timer starts and you'll see the live orb. No bot joins your call — Ora runs entirely on your device."),
+                                         detail: "Brioche begins capturing everything. The timer starts and you'll see the live orb. No bot joins your call — Brioche runs entirely on your device."),
                                 HelpStep(icon: "waveform", color: .green,
                                          title: "Just talk",
-                                         detail: "Ora transcribes in real time. You don't need to do anything — just run your meeting normally."),
+                                         detail: "Brioche transcribes in real time. You don't need to do anything — just run your meeting normally."),
                             ]
                         )
 
                         HelpSection(
                             id: "voice",
-                            title: "Say \"Ora\" Mid-Meeting",
+                            title: "Say \"Brioche\" Mid-Meeting",
                             icon: "waveform.badge.mic",
                             iconColor: .green,
                             expanded: expandedSection == "voice",
@@ -88,16 +88,16 @@ struct OraHelpView: View {
                             steps: [
                                 HelpStep(icon: "waveform.badge.mic", color: .green,
                                          title: "Speak the wake word",
-                                         detail: "Say \"Ora\" (the app hears it as \"aura\") at any point during a recording. The orb lights up — you're now in AI mode."),
+                                         detail: "Say \"Brioche\" at any point during a recording. The orb lights up — you're now in AI mode."),
                                 HelpStep(icon: "questionmark.bubble.fill", color: .green,
                                          title: "Ask anything",
-                                         detail: "\"Ora, what did we decide about the budget?\" or \"Ora, summarize what's been said so far.\" Ora answers out loud in Lily's voice."),
+                                         detail: "\"Brioche, what did we decide about the budget?\" or \"Brioche, summarize what's been said so far.\" Brioche answers out loud in Lily's voice."),
                                 HelpStep(icon: "hand.tap.fill", color: LM.Colors.cyan,
                                          title: "Or tap the orb",
-                                         detail: "Tapping the orb during recording also activates Ora — useful in a quiet room where speaking feels awkward."),
+                                         detail: "Tapping the orb during recording also activates Brioche — useful in a quiet room where speaking feels awkward."),
                                 HelpStep(icon: "stop.fill", color: .red,
-                                         title: "Stop Ora speaking",
-                                         detail: "If Ora is mid-answer and you need to cut it off, tap the red STOP button that appears below the orb."),
+                                         title: "Stop Brioche speaking",
+                                         detail: "If Brioche is mid-answer and you need to cut it off, tap the red STOP button that appears below the orb."),
                             ]
                         )
 
@@ -111,7 +111,7 @@ struct OraHelpView: View {
                             steps: [
                                 HelpStep(icon: "clock.arrow.circlepath", color: LM.Colors.cyan,
                                          title: "Automatic — no setup needed",
-                                         detail: "The moment you add an attendee before recording, Ora checks if you've ever met with them before."),
+                                         detail: "The moment you add an attendee before recording, Brioche checks if you've ever met with them before."),
                                 HelpStep(icon: "doc.text.magnifyingglass", color: LM.Colors.cyan,
                                          title: "See the last meeting instantly",
                                          detail: "A card appears showing the date, what was discussed, and any open action items from your last session with those people."),
@@ -131,13 +131,13 @@ struct OraHelpView: View {
                             steps: [
                                 HelpStep(icon: "stop.circle.fill", color: .red,
                                          title: "Tap Stop Recording",
-                                         detail: "Ora immediately starts transcribing and summarizing. You'll see a processing spinner — this usually takes 15–30 seconds."),
+                                         detail: "Brioche immediately starts transcribing and summarizing. You'll see a processing spinner — this usually takes 15–30 seconds."),
                                 HelpStep(icon: "envelope.fill", color: LM.Colors.cyan,
-                                         title: "Recap email is sent automatically",
-                                         detail: "As soon as Ora finishes, a full recap email fires to everyone you listed as an attendee. It includes the summary, action items, Ora Insights, and the full transcript."),
+                                         title: "Recap draft ready to send",
+                                         detail: "When Brioche finishes, it opens a recap email draft addressed to everyone you listed as an attendee, with the summary, action items, Brioche Insights, and the full transcript. Nothing is sent until you review it and tap Send."),
                                 HelpStep(icon: "checkmark.circle", color: .green,
-                                         title: "Status turns to Email Sent",
-                                         detail: "The badge on your meeting card turns green and shows \"Email Sent\" once the recap has been delivered."),
+                                         title: "Status shows Draft ready to send",
+                                         detail: "The badge on your meeting card turns green and shows \"Draft ready to send\". Open the meeting anytime and tap Review & Send Recap Draft."),
                             ]
                         )
 
@@ -157,42 +157,42 @@ struct OraHelpView: View {
                                          detail: "The audio player is at the top of every meeting. Tap play, scrub the bar to jump around, or use the ±15s skip buttons. Tap the speed bar to play at 0.5×, 1×, 1.5×, or 2×."),
                                 HelpStep(icon: "checkmark.circle.fill", color: .green,
                                          title: "Action items",
-                                         detail: "Ora automatically extracts every task, commitment, and next step mentioned in the meeting. They appear in the green card below the attendees."),
+                                         detail: "Brioche automatically extracts every task, commitment, and next step mentioned in the meeting. They appear in the green card below the attendees."),
                                 HelpStep(icon: "sparkles", color: .purple,
-                                         title: "Ora Insights",
-                                         detail: "Any questions you asked Ora during the recording appear here as a Q&A log — so you can review every AI answer without re-reading the full transcript."),
+                                         title: "Brioche Insights",
+                                         detail: "Any questions you asked Brioche during the recording appear here as a Q&A log — so you can review every AI answer without re-reading the full transcript."),
                                 HelpStep(icon: "doc.text.fill", color: LM.Colors.textTertiary,
                                          title: "Full transcript",
                                          detail: "Every word, scrollable. Long-press any text to copy a passage. Use the search bar on the meetings list to find specific words across all your meetings."),
                                 HelpStep(icon: "person.2.fill", color: LM.Colors.cyan,
                                          title: "Speaker ID",
-                                         detail: "When attendees are added before the meeting, Ora automatically identifies who said what. The transcript shows each turn as \"Name: text\" with names highlighted in cyan — and a SPEAKERS badge appears at the top of the transcript card. The recap email also sends the attributed version so everyone sees who said what."),
+                                         detail: "When attendees are added before the meeting, Brioche automatically identifies who said what. The transcript shows each turn as \"Name: text\" with names highlighted in cyan — and a SPEAKERS badge appears at the top of the transcript card. The recap draft also includes the attributed version so everyone sees who said what."),
                             ]
                         )
 
                         HelpSection(
                             id: "chat",
-                            title: "Ask ORA About This Meeting",
+                            title: "Ask BRIOCHE About This Meeting",
                             icon: "bubble.left.and.bubble.right.fill",
                             iconColor: LM.Colors.cyan,
                             expanded: expandedSection == "chat",
                             onToggle: { toggle("chat") },
                             steps: [
                                 HelpStep(icon: "chevron.down", color: LM.Colors.cyan,
-                                         title: "Tap Ask ORA to expand",
-                                         detail: "On any completed meeting, scroll down to the Ask ORA section and tap the chevron to open the chat."),
+                                         title: "Tap Ask BRIOCHE to expand",
+                                         detail: "On any completed meeting, scroll down to the Ask BRIOCHE section and tap the chevron to open the chat."),
                                 HelpStep(icon: "sparkle", color: LM.Colors.cyan,
                                          title: "Tap a suggested question",
-                                         detail: "Ora starts you off with \"What decisions were made?\", \"List all action items\", \"What were the key topics?\", and \"Who said what?\" — tap any to send instantly."),
+                                         detail: "Brioche starts you off with \"What decisions were made?\", \"List all action items\", \"What were the key topics?\", and \"Who said what?\" — tap any to send instantly."),
                                 HelpStep(icon: "keyboard", color: LM.Colors.textSecondary,
                                          title: "Or type anything",
-                                         detail: "\"Did anyone commit to a deadline?\", \"What was the mood of the meeting?\", \"Give me a one-sentence summary for my boss.\" Ora answers using only what was said in this meeting."),
+                                         detail: "\"Did anyone commit to a deadline?\", \"What was the mood of the meeting?\", \"Give me a one-sentence summary for my boss.\" Brioche answers using only what was said in this meeting."),
                             ]
                         )
 
                         HelpSection(
                             id: "askoraall",
-                            title: "Ask ORA Across All Meetings",
+                            title: "Ask BRIOCHE Across All Meetings",
                             icon: "brain.head.profile",
                             iconColor: LM.Colors.cyan,
                             expanded: expandedSection == "askoraall",
@@ -200,10 +200,10 @@ struct OraHelpView: View {
                             steps: [
                                 HelpStep(icon: "brain.head.profile", color: LM.Colors.cyan,
                                          title: "Tap the brain icon in the toolbar",
-                                         detail: "On your meetings list, tap the cyan brain icon (top right, next to your profile). This opens Ask Ora — your cross-meeting memory search."),
+                                         detail: "On your meetings list, tap the cyan brain icon (top right, next to your profile). This opens Ask Brioche — your cross-meeting memory search."),
                                 HelpStep(icon: "magnifyingglass", color: LM.Colors.cyan,
                                          title: "Search across every meeting at once",
-                                         detail: "Ask \"What action items are still open?\", \"When did we last discuss the budget?\", or \"Summarize last week's meetings.\" Ora searches your entire history and answers in plain language."),
+                                         detail: "Ask \"What action items are still open?\", \"When did we last discuss the budget?\", or \"Summarize last week's meetings.\" Brioche searches your entire history and answers in plain language."),
                                 HelpStep(icon: "sparkle", color: LM.Colors.cyan,
                                          title: "Use the suggested prompts",
                                          detail: "Six ready-made prompts appear on the empty state — tap one to get started without typing anything."),
@@ -223,10 +223,10 @@ struct OraHelpView: View {
                             steps: [
                                 HelpStep(icon: "envelope.fill", color: LM.Colors.cyan,
                                          title: "Send Recap Email",
-                                         detail: "Sends the full meeting recap — summary, action items, Ora Insights, and transcript — to all attendees. When Speaker ID ran successfully, the email includes an attributed transcript (\"Name: text\" format) so recipients know who said what. Tap Resend Recap if you need to send it again."),
+                                         detail: "Sends the full meeting recap — summary, action items, Brioche Insights, and transcript — to all attendees. When Speaker ID ran successfully, the email includes an attributed transcript (\"Name: text\" format) so recipients know who said what. Tap Resend Recap if you need to send it again."),
                                 HelpStep(icon: "wand.and.stars", color: LM.Colors.cyan,
                                          title: "Draft Follow-Up Email",
-                                         detail: "Ora writes a professional follow-up email (~200 words) using your action items and meeting summary. Tap it and Mail opens with the To: field already filled in from your attendees. Edit before sending."),
+                                         detail: "Brioche writes a professional follow-up email (~200 words) using your action items and meeting summary. Tap it and Mail opens with the To: field already filled in from your attendees. Edit before sending."),
                                 HelpStep(icon: "square.and.arrow.up", color: LM.Colors.textSecondary,
                                          title: "Share Meeting Notes",
                                          detail: "Exports the full meeting as plain text — great for pasting into Slack, Notion, or sending to someone who wasn't on the call."),
@@ -284,15 +284,12 @@ struct OraHelpView: View {
                                 HelpStep(icon: "person.circle", color: LM.Colors.textSecondary,
                                          title: "Open Profile",
                                          detail: "Tap the person icon in the top-right of your meetings list. Set your display name — it appears as the organizer on every recap email."),
-                                HelpStep(icon: "gift.fill", color: LM.Colors.cyan,
-                                         title: "Refer a friend",
-                                         detail: "Share your 6-character referral code. When a friend enters it, they get 30 days of Ora Pro free — and so do you. Tap Copy or Share to send your code."),
                                 HelpStep(icon: "chart.bar.fill", color: LM.Colors.textSecondary,
-                                         title: "Ora Usage",
-                                         detail: "See how many chat calls and transcriptions you've used today. Ora runs on Groq's free tier — limits reset daily. You'll almost never hit them in normal use."),
+                                         title: "Usage",
+                                         detail: "On the Free plan, see how many of your 2 meetings this month you've used. The count resets on the 1st."),
                                 HelpStep(icon: "creditcard.fill", color: LM.Colors.cyan,
-                                         title: "Upgrade to Ora Pro",
-                                         detail: "Tap View Plans & Pricing to see subscription options. Ora Pro removes limits and unlocks advanced features. Tap Restore Purchases if you've already subscribed on another device."),
+                                         title: "Upgrade to Brioche Pro",
+                                         detail: "Tap View Plans & Pricing to see subscription options. Free includes 2 meetings a month. Brioche Pro ($9.99/month, or $59.99/year with a 7-day free trial) adds unlimited meetings and Ask Brioche. Lifetime is a one-time $149 founding price. Tap Restore Purchases if you've already subscribed on another device."),
                             ]
                         )
                     }
@@ -302,11 +299,11 @@ struct OraHelpView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             LUMENSectionHeader(title: "Pro Tips", icon: "lightbulb.fill", color: .yellow)
                             VStack(alignment: .leading, spacing: 10) {
-                                TipRow(text: "You don't tap to activate Ora — just say \"Ora\" and it wakes up mid-meeting.")
-                                TipRow(text: "Add attendees before starting so the recap email fires automatically when you stop.")
+                                TipRow(text: "You don't tap to activate Brioche — just say \"Brioche\" and it wakes up mid-meeting.")
+                                TipRow(text: "Add attendees before starting so the recap draft is pre-addressed when you stop.")
                                 TipRow(text: "Use Repeat Meeting for weekly standups — same team, no setup, brief appears instantly.")
                                 TipRow(text: "Draft Follow-Up Email is fastest way to send action items after a client call.")
-                                TipRow(text: "Ask Ora (brain icon) is your meeting memory — use it before any follow-up to catch what was decided.")
+                                TipRow(text: "Ask Brioche (brain icon) is your meeting memory — use it before any follow-up to catch what was decided.")
                                 TipRow(text: "Rename meetings right after they end — it makes search much more useful over time.")
                                 TipRow(text: "Add attendees before recording so Speaker ID can label who said what in your transcript and recap email.")
                             }
@@ -324,7 +321,7 @@ struct OraHelpView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text("HOW TO USE ORA")
+                Text("HOW TO USE BRIOCHE")
                     .font(LM.Fonts.mono(11, weight: .bold))
                     .foregroundColor(LM.Colors.cyan)
                     .tracking(3)

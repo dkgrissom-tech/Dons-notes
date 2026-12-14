@@ -14,7 +14,11 @@ struct DonsNotesApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if hasSeenOnboarding {
+                // CI-only: `-ORAShowPaywall` renders the paywall for the App Review
+                // screenshot (scripts/asc_iap.py screenshot). Display-only; unlocks nothing.
+                if ProcessInfo.processInfo.arguments.contains("-ORAShowPaywall") {
+                    PlansView()
+                } else if hasSeenOnboarding {
                     MeetingListView(apiService: apiService)
                 } else {
                     OnboardingView()
@@ -206,7 +210,7 @@ private struct RecoveryPromptView: View {
                     .fontWeight(.semibold)
                     .multilineTextAlignment(.center)
 
-                Text("Ora found a meeting that was interrupted before it could be saved. It looks like the app was closed or the phone restarted mid-recording.")
+                Text("Brioche found a meeting that was interrupted before it could be saved. It looks like the app was closed or the phone restarted mid-recording.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)

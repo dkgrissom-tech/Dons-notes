@@ -27,7 +27,7 @@ final class LUMENService: ObservableObject {
     @Published var currentAnswer: String = ""
     @Published var isShowingResponse: Bool = false
     @Published var insights: [LUMENInsight] = []
-    // Meeting-only transcript: human conversation text, Ora triggers/answers stripped out.
+    // Meeting-only transcript: human conversation text, Brioche triggers/answers stripped out.
     // Built in real time as transcript grows. Use this for email summary, not speechService.transcript.
     @Published var meetingTranscript: String = ""
     @Published var isProcessing: Bool = false
@@ -54,9 +54,9 @@ final class LUMENService: ObservableObject {
     // as "...hey" then "lumen..." across two updates is still detected.
     private var tailBuffer: [String] = []
 
-    // Tracks end position of last Ora exchange in cumulative transcript — used to build meetingTranscript
+    // Tracks end position of last Brioche exchange in cumulative transcript — used to build meetingTranscript
     var lastOraExchangeEndIndex: Int = 0  // internal — used by RecordingView to capture tail text
-    // Tracks the start of the current Ora trigger in the raw transcript
+    // Tracks the start of the current Brioche trigger in the raw transcript
     private var currentTriggerStartIndex: Int = 0
 
     // Question capture after the trigger fires.
@@ -70,7 +70,6 @@ final class LUMENService: ObservableObject {
     private let elevenLabsKey = Config.elevenLabsKey
     private let elevenLabsVoiceId = Config.elevenLabsVoiceId
 
-    // Groq — free tier, OpenAI-compatible, zero cost per user
     private let groqKey = Config.groqKey
     private let groqModel = Config.groqModel
 
@@ -93,7 +92,7 @@ final class LUMENService: ObservableObject {
     // transcript can't re-fire the same trigger.
     private var lastTriggerCharIndex: Int = 0
 
-    // Silence-based endpointing for the question after "Ora" trigger.
+    // Silence-based endpointing for the question after "Brioche" trigger.
     // Wait this long after the LAST transcript update before sending the question.
     private let silenceWaitSeconds: Double = 2.5
 
@@ -155,8 +154,8 @@ final class LUMENService: ObservableObject {
         let sliceOffset = lower.distance(from: lower.startIndex, to: searchStart)
         let searchSlice = String(lower[searchStart...])
 
-        // "aura" is how Apple Speech consistently mishears "Ora" — treat it as a trigger alias.
-        guard let range = searchSlice.range(of: #"(?<![a-z])(?:ora|aura)(?![a-z])"#, options: .regularExpression) else { return }
+        // Wake word "Brioche" (+ mishearings). Legacy "ora"/"aura" still trigger for existing testers.
+        guard let range = searchSlice.range(of: #"(?<![a-z])(?:brioche|bree?osh|ora|aura)(?![a-z])"#, options: .regularExpression) else { return }
 
         // Mark the end of this trigger so future calls skip past it.
         let rangeEndInSlice = searchSlice.distance(from: searchSlice.startIndex, to: range.upperBound)
@@ -201,9 +200,9 @@ final class LUMENService: ObservableObject {
         var afterTrigger = String(text[origStart...]).trimmingCharacters(in: .whitespacesAndNewlines)
 
         // Strip leading misheard trigger noise (e.g. "aura", "a aura", "hora").
-        // The recogniser sometimes transcribes "Ora" as these variants — drop them
+        // The recogniser sometimes transcribes "Brioche" as these variants — drop them
         // so Groq gets a clean question without the garbled prefix.
-        let noisePrefixes = ["ora", "aura", "aura aura", "aura aura aura", "hora", "o ra", "orah", "orra", "a aura", "the ora"]
+        let noisePrefixes = ["brioche", "breosh", "breeosh", "bri oche", "ora", "aura", "aura aura", "aura aura aura", "hora", "o ra", "orah", "orra", "a aura", "the ora"]
         let lowerAfter = afterTrigger.lowercased()
         for noise in noisePrefixes {
             if lowerAfter.hasPrefix(noise) {
@@ -288,7 +287,7 @@ final class LUMENService: ObservableObject {
     // MARK: - Ask Claude
     func triggerQuestion(question: String, context: String) {
         guard !question.isEmpty else { return }
-        // Paywall: Ora AI requires Ora Pro or Lifetime
+        // Paywall: Brioche AI requires Brioche Pro or Lifetime
         guard SubscriptionService.shared.canUseOraAI else {
             Task { @MainActor in
                 self.orbState = .listening
@@ -298,7 +297,7 @@ final class LUMENService: ObservableObject {
             return
         }
 
-        // Reset trigger state so Ora can be called again in the same session.
+        // Reset trigger state so Brioche can be called again in the same session.
         // Note: lastTriggerCharIndex is intentionally NOT reset here — it marks how far
         // into the cumulative transcript we've already processed, preventing the same
         // "ora" word from re-firing after the response completes.
@@ -335,11 +334,11 @@ final class LUMENService: ObservableObject {
                             try? await Task.sleep(nanoseconds: 300_000_000) // 0.3s gap
                             guard !Task.isCancelled else { return }
                             await self.speak(text: answer)
-                            // Guarantee clean state so next "Ora" trigger is always heard
+                            // Guarantee clean state so next "Brioche" trigger is always heard
                             await MainActor.run {
                                 self.orbState = .listening
                                 self.isProcessing = false
-                                // Record where the Ora exchange ended in the raw transcript
+                                // Record where the Brioche exchange ended in the raw transcript
                                 // so next meeting text segment starts after this point
                                 self.lastOraExchangeEndIndex = self.lastTriggerCharIndex
                             }
@@ -369,45 +368,20 @@ final class LUMENService: ObservableObject {
         do {
             return try await askGroq(question: question, context: context)
         } catch {
-            return "Ora couldn't respond (\(error.localizedDescription)). Check your connection."
+            return "Brioche couldn't respond (\(error.localizedDescription)). Check your connection."
         }
     }
 
-    // Groq API — OpenAI-compatible, free tier, no cost to you or the user
+    // Live Q&A — routed through GroqClient so model, params and cost tracking stay in one place.
     private func askGroq(question: String, context: String) async throws -> String {
-        let url = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(groqKey)", forHTTPHeaderField: "Authorization")
-
-        let systemPrompt = "You are ORA, an AI meeting assistant. Answer in ONE sentence, 20 words max. Be direct. No filler phrases."
+        let systemPrompt = "You are BRIOCHE, an AI meeting assistant. Answer in ONE sentence, 20 words max. Be direct. No filler phrases."
         let userMessage = context.isEmpty
             ? question
             : "Meeting transcript:\n\(context.prefix(3000))\n\nQuestion: \(question)"
-
-        let body: [String: Any] = [
-            "model": groqModel,
-            "max_tokens": 80,
-            "messages": [
-                ["role": "system", "content": systemPrompt],
-                ["role": "user", "content": userMessage]
-            ]
-        ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-            let bodyStr = String(data: data, encoding: .utf8) ?? ""
-            throw NSError(domain: "LUMENService", code: statusCode,
-                          userInfo: [NSLocalizedDescriptionKey: "Groq HTTP \(statusCode): \(bodyStr.prefix(200))"])
-        }
-
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let choices = json?["choices"] as? [[String: Any]]
-        let message = choices?.first?["message"] as? [String: Any]
-        return (message?["content"] as? String) ?? "I couldn't generate a response."
+        return try await GroqClient.chat(messages: [
+            .init(role: "system", content: systemPrompt),
+            .init(role: "user", content: userMessage)
+        ], temperature: 0.3, maxCompletionTokens: 400, timeoutSeconds: 20)
     }
 
     // MARK: - ElevenLabs TTS
@@ -454,7 +428,7 @@ final class LUMENService: ObservableObject {
 
     private lazy var audioPlayerDelegate: AudioPlayerEndDelegate = AudioPlayerEndDelegate()
 
-    // Call this to immediately cut off Ora mid-speech
+    // Call this to immediately cut off Brioche mid-speech
     func stopSpeaking() {
         speakTask?.cancel()
         speakTask = nil

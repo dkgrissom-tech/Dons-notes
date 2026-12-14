@@ -5,11 +5,21 @@ import StoreKit
 struct PlansView: View {
     @ObservedObject var subscriptionService = SubscriptionService.shared
     @Environment(\.dismiss) var dismiss
-    // Hidden owner bypass — revealed only by long-press gesture (obscured, not gated)
-    @State private var showOwnerBypass = UserDefaults.standard.bool(forKey: "is_owner_bypass")
-    @State private var selectedTier: SubscriptionTier = .oraPro
+    @State private var selectedTier: SubscriptionTier = .pro
+    @State private var billing: LUMENProductID = .proAnnual   // .proMonthly or .proAnnual
     @State private var showRestoreAlert = false
     @State private var restoreMessage = ""
+
+    private let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    private let privacyURL = URL(string: "https://github.com/dkgrissom-tech/Dons-notes/blob/master/PRIVACY.md")!
+
+    private var selectedProduct: LUMENProductID? {
+        switch selectedTier {
+        case .free:     return nil
+        case .pro:      return billing
+        case .lifetime: return .lifetime
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -23,7 +33,7 @@ struct PlansView: View {
                         plansStack
                         purchaseButton
                         restoreButton
-                        ownerSection
+                        sandboxProofSection
                         footerNote
                     }
                     .padding(.bottom, 40)
@@ -103,36 +113,99 @@ struct PlansView: View {
             }
             .padding(.top, 24)
 
-            Text("ORA PLANS")
+            Text("BRIOCHE PLANS")
                 .font(.system(size: 24, weight: .thin, design: .monospaced))
                 .foregroundColor(.white)
                 .shadow(color: LM.Colors.cyan.opacity(0.4), radius: 8)
 
-            Text("Choose your level of intelligence")
-                .font(.system(size: 13, weight: .regular))
-                .foregroundColor(LM.Colors.textSecondary)
+            if !subscriptionService.hasPro {
+                let left = MeetingQuota.shared.remainingFree
+                Text("\(left) of \(UsageLimits.freeMeetingsPerMonth) free meetings left this month")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundColor(LM.Colors.textSecondary)
+            } else {
+                Text("You're on \(subscriptionService.currentTier.title)")
+                    .font(.system(size: 13, weight: .regular))
+                    .foregroundColor(LM.Colors.textSecondary)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.bottom, 28)
     }
 
+    // MARK: - Billing toggle (Pro only)
+    private var billingToggle: some View {
+        HStack(spacing: 8) {
+            billingChip(.proMonthly, title: "Monthly", sub: "\(subscriptionService.price(for: .proMonthly))/mo")
+            billingChip(.proAnnual, title: "Annual", sub: "\(subscriptionService.price(for: .proAnnual))/yr · 7-day trial")
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+    }
+
+    private func billingChip(_ id: LUMENProductID, title: String, sub: String) -> some View {
+        let on = billing == id
+        return Button {
+            withAnimation(.spring(response: 0.3)) { billing = id; selectedTier = .pro }
+        } label: {
+            VStack(spacing: 3) {
+                Text(title).font(.system(size: 13, weight: .semibold, design: .monospaced))
+                Text(sub).font(.system(size: 10, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundColor(on ? .black : LM.Colors.cyan)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(on ? LM.Colors.cyan : LM.Colors.cyan.opacity(0.08))
+            .cornerRadius(8)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(LM.Colors.cyan.opacity(0.4), lineWidth: 1))
+        }
+        .buttonStyle(PlainButtonStyle())
+    }
+
     // MARK: - Purchase CTA
+    private var ctaTitle: String {
+        guard let pid = selectedProduct else { return "" }
+        let price = subscriptionService.price(for: pid)
+        switch pid {
+        case .proMonthly:
+            return "Subscribe — \(price)/month"
+        case .proAnnual:
+            return subscriptionService.isEligibleForAnnualTrial
+                ? "Start 7-day free trial"
+                : "Subscribe — \(price)/year"
+        case .lifetime:
+            return "Buy Lifetime — \(price)"
+        }
+    }
+
+    private var ctaDisclosure: String {
+        guard let pid = selectedProduct else { return "" }
+        let price = subscriptionService.price(for: pid)
+        switch pid {
+        case .proMonthly:
+            return "\(price) per month, billed monthly. Auto-renews until canceled. Cancel anytime in Settings › Apple ID › Subscriptions."
+        case .proAnnual:
+            return subscriptionService.isEligibleForAnnualTrial
+                ? "Free for 7 days, then \(price) per year. Auto-renews until canceled. Cancel at least 24 hours before the trial ends to avoid being charged."
+                : "\(price) per year, billed annually. Auto-renews until canceled. Cancel anytime in Settings › Apple ID › Subscriptions."
+        case .lifetime:
+            return "One-time purchase of \(price). No subscription."
+        }
+    }
+
     @ViewBuilder
     private var purchaseButton: some View {
         let isCurrent = subscriptionService.currentTier == selectedTier
-        let isFree = selectedTier == .free
-        if !isCurrent && !isFree {
+        if let pid = selectedProduct, !isCurrent, subscriptionService.currentTier != .lifetime {
             VStack(spacing: 8) {
                 Button {
-                    guard let pid = LUMENProductID.allCases.first(where: { $0.tier == selectedTier }) else { return }
                     Task { await subscriptionService.purchase(pid) }
                 } label: {
                     ZStack {
                         if subscriptionService.isPurchasing {
-                            ProgressView()
-                                .tint(.black)
+                            ProgressView().tint(.black)
                         } else {
-                            Text("Subscribe — \(subscriptionService.price(for: LUMENProductID.allCases.first(where: { $0.tier == selectedTier }) ?? .oraPro))")
+                            Text(ctaTitle)
                                 .font(.system(size: 15, weight: .semibold, design: .monospaced))
                                 .foregroundColor(.black)
                         }
@@ -146,9 +219,11 @@ struct PlansView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
 
-                Text("Secure payment via Apple · Cancel anytime")
+                Text(ctaDisclosure)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(LM.Colors.textGhost)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
             }
         }
     }
@@ -158,11 +233,9 @@ struct PlansView: View {
         Button {
             Task {
                 await subscriptionService.restorePurchases()
-                if subscriptionService.currentTier != .free {
-                    restoreMessage = "Your purchases have been restored."
-                } else {
-                    restoreMessage = "No active purchases found."
-                }
+                restoreMessage = subscriptionService.hasPro
+                    ? "Restored: \(subscriptionService.currentTier.title)."
+                    : "No active purchases found for this Apple ID."
                 showRestoreAlert = true
             }
         } label: {
@@ -178,78 +251,81 @@ struct PlansView: View {
     private var plansStack: some View {
         VStack(spacing: 14) {
             ForEach(SubscriptionTier.allCases) { tier in
-                LUMENPlanCard(
-                    tier: tier,
-                    isCurrent: subscriptionService.currentTier == tier,
-                    isSelected: selectedTier == tier
-                ) {
-                    withAnimation(.spring(response: 0.3)) {
-                        selectedTier = tier
+                VStack(spacing: 0) {
+                    LUMENPlanCard(
+                        tier: tier,
+                        priceText: priceText(for: tier),
+                        isCurrent: subscriptionService.currentTier == tier,
+                        isSelected: selectedTier == tier
+                    ) {
+                        withAnimation(.spring(response: 0.3)) { selectedTier = tier }
                     }
+                    if tier == .pro && selectedTier == .pro { billingToggle }
                 }
             }
         }
         .padding(.horizontal, 20)
     }
 
-    // MARK: - Owner bypass (hidden, gesture-triggered)
-    @ViewBuilder
-    private var ownerSection: some View {
-        if showOwnerBypass {
-            VStack(spacing: 0) {
-                ScanLineDivider()
-                    .padding(.vertical, 20)
+    private func priceText(for tier: SubscriptionTier) -> String {
+        switch tier {
+        case .free:     return "$0"
+        case .pro:      return "\(subscriptionService.price(for: .proMonthly))/mo"
+        case .lifetime: return subscriptionService.price(for: .lifetime)
+        }
+    }
 
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("DEMO MODE")
-                            .font(.system(size: 11, weight: .medium, design: .monospaced))
-                            .foregroundColor(LM.Colors.cyan)
-                            .tracking(2)
-                        Text("Owner bypass — internal only")
-                            .font(.system(size: 12))
-                            .foregroundColor(LM.Colors.textGhost)
-                    }
-                    Spacer()
-                    Toggle("", isOn: Binding(
-                        get: { subscriptionService.isOwner },
-                        set: { subscriptionService.setOwnerBypass($0) }
-                    ))
-                    .labelsHidden()
-                    .tint(LM.Colors.cyan)
+    // MARK: - Sandbox proof (TestFlight / Xcode only — read-only, unlocks nothing)
+    @ViewBuilder
+    private var sandboxProofSection: some View {
+        if subscriptionService.isSandboxBuild {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("SANDBOX PROOF")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(LM.Colors.cyan)
+                    .tracking(2)
+                Text("Products loaded: \(subscriptionService.products.map(\.id).joined(separator: ", ").isEmpty ? "none" : subscriptionService.products.map(\.id).joined(separator: ", "))")
+                Text("Annual trial eligible: \(subscriptionService.isEligibleForAnnualTrial ? "yes" : "no")")
+                Text("Entitlement: \(subscriptionService.currentTier.title)")
+                ForEach(subscriptionService.proofs) { p in
+                    Text("• \(p.productID) · \(p.environment) · txn \(String(p.id))\(p.isTrial ? " · trial" : "")\(p.expirationDate.map { " · exp " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")")
                 }
-                .padding(16)
-                .background(LM.Colors.cyan.opacity(0.06))
-                .overlay(
-                    RoundedRectangle(cornerRadius: LM.Radius.lg)
-                        .stroke(LM.Colors.cyan.opacity(0.2), lineWidth: 1)
-                )
-                .cornerRadius(LM.Radius.lg)
-                .padding(.horizontal, 20)
             }
+            .font(.system(size: 10, design: .monospaced))
+            .foregroundColor(LM.Colors.textGhost)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(LM.Colors.cyan.opacity(0.05))
+            .cornerRadius(8)
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
         }
     }
 
     // MARK: - Footer
     private var footerNote: some View {
         VStack(spacing: 8) {
-            Text("Subscriptions auto-renew. Cancel anytime in Settings.")
+            Text("Payment is charged to your Apple ID. Subscriptions auto-renew unless canceled at least 24 hours before the period ends.")
                 .font(.system(size: 10, weight: .regular, design: .monospaced))
-                .foregroundColor(LM.Colors.textGhost.opacity(0.6))
+                .foregroundColor(LM.Colors.textGhost.opacity(0.7))
                 .multilineTextAlignment(.center)
                 .padding(.top, 20)
                 .padding(.horizontal, 24)
+            HStack(spacing: 16) {
+                Link("Terms of Use", destination: termsURL)
+                Link("Privacy Policy", destination: privacyURL)
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundColor(LM.Colors.cyan.opacity(0.8))
         }
         .frame(maxWidth: .infinity)
-        .onLongPressGesture(minimumDuration: 1.5) {
-            withAnimation { showOwnerBypass.toggle() }
-        }
     }
 }
 
 // MARK: - Plan Card
 struct LUMENPlanCard: View {
     let tier: SubscriptionTier
+    let priceText: String
     let isCurrent: Bool
     let isSelected: Bool
     let onTap: () -> Void
@@ -292,7 +368,7 @@ struct LUMENPlanCard: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(tier.price)
+                        Text(priceText)
                             .font(.system(size: 16, weight: .semibold, design: .monospaced))
                             .foregroundColor(isHighlighted ? LM.Colors.cyan : LM.Colors.textPrimary)
 
@@ -336,7 +412,7 @@ struct LUMENPlanCard: View {
                 // CTA
                 HStack {
                     Spacer()
-                    Text(isCurrent ? "Current Plan" : (isHighlighted ? "Get Ora Pro →" : "Select Plan →"))
+                    Text(isCurrent ? "Current Plan" : (tier == .free ? "Included" : (isHighlighted ? "Get Brioche Pro →" : "Select Plan →")))
                         .font(.system(size: 12, weight: .medium, design: .monospaced))
                         .foregroundColor(isCurrent ? LM.Colors.textGhost : (isHighlighted ? .black : LM.Colors.cyan))
                         .padding(.horizontal, 16)

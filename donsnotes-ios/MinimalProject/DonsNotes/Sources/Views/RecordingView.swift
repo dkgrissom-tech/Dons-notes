@@ -304,7 +304,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
 
                 HStack(spacing: 8) {
                     Image(systemName: "sparkles").font(LM.Fonts.text(12)).foregroundColor(LM.Colors.cyan)
-                    Text("Say \"Ora\" during the meeting to ask AI a question")
+                    Text("Say \"Brioche\" during the meeting to ask AI a question")
                         .font(LM.Fonts.text(12))
                         .foregroundColor(LM.Colors.textTertiary)
                 }
@@ -408,13 +408,13 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 }
 
                 // Tap hint label
-                Text(lumen.isAwake ? "Listening for your question..." : lumen.orbState == .responding ? "ORA is speaking..." : "Tap orb to ask ORA")
+                Text(lumen.isAwake ? "Listening for your question..." : lumen.orbState == .responding ? "BRIOCHE is speaking..." : "Tap orb to ask BRIOCHE")
                     .font(LM.Fonts.mono(10, weight: .bold))
                     .foregroundColor(lumen.isAwake ? LM.Colors.green.opacity(0.9) : lumen.orbState == .responding ? LM.Colors.cyan.opacity(0.9) : LM.Colors.textTertiary.opacity(0.6))
                     .tracking(1)
                     .padding(.top, 4)
 
-                // Stop button — visible only while Ora is speaking
+                // Stop button — visible only while Brioche is speaking
                 if lumen.orbState == .responding {
                     Button(action: { lumen.stopSpeaking() }) {
                         HStack(spacing: 6) {
@@ -499,7 +499,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                                 .font(LM.Fonts.mono(11, weight: .bold))
                                 .foregroundColor(LM.Colors.textPrimary)
                                 .tracking(0.5)
-                            Text("Ora will resume automatically when your call ends")
+                            Text("Brioche will resume automatically when your call ends")
                                 .font(LM.Fonts.text(11))
                                 .foregroundColor(LM.Colors.textSecondary)
                         }
@@ -642,7 +642,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 .foregroundColor(LM.Colors.green)
                 .tracking(2)
 
-            Text("\(attendees.count) attendee\(attendees.count == 1 ? "" : "s") will receive the recap")
+            Text(attendees.isEmpty ? "Recap draft ready to send" : "Recap draft ready to send — addressed to \(attendees.count) attendee\(attendees.count == 1 ? "" : "s"). Review it, then tap Send.")
                 .font(LM.Fonts.text(14))
                 .foregroundColor(LM.Colors.textSecondary)
                 .multilineTextAlignment(.center)
@@ -676,6 +676,12 @@ struct RecordingView<T: APIServiceProtocol>: View {
         // The ring buffer caps at 500 entries so this can't grow unbounded.
         RecordingDiagnostics.shared.log(.info, "====== SESSION BOUNDARY — previous meeting ended above / new startRecording() below ======")
         RecordingDiagnostics.shared.log(.info, "====== startRecording() called — fresh meeting ======")
+        // Free plan: 2 meetings per calendar month. Pro/Lifetime are unlimited.
+        guard SubscriptionService.shared.canStartMeeting else {
+            RecordingDiagnostics.shared.log(.info, "startRecording blocked — free monthly limit reached")
+            lumen.isShowingPaywall = true
+            return
+        }
         // Stop any active attendee voice inputs — they hold AVAudioSession
         // and will crash SpeechRecognizerService.startListening() if still active.
         voiceInput.stop()
@@ -687,6 +693,8 @@ struct RecordingView<T: APIServiceProtocol>: View {
     }
 
     func _startRecordingImpl() {
+        if !SubscriptionService.shared.hasPro { MeetingQuota.shared.recordMeetingStarted() }
+        Task { await GroqUsageTracker.shared.markMeetingStart() }
         lumen.reset()                       // clears word count, buffers, sets orbState=.idle
         lumen.orbState = .listening         // override immediately AFTER reset
         speechService.startListening()
@@ -1102,15 +1110,15 @@ struct RecordingView<T: APIServiceProtocol>: View {
     func uploadMeeting(url: URL) {
         isUploading = true
         Task {
-            // Use lumen.meetingTranscript (human-only text, Ora exchanges stripped in real time)
-            // Append any remaining text after the last Ora exchange too
+            // Use lumen.meetingTranscript (human-only text, Brioche exchanges stripped in real time)
+            // Append any remaining text after the last Brioche exchange too
             let rawFull = await MainActor.run { speechService.transcript.trimmingCharacters(in: .whitespacesAndNewlines) }
             let meetingOnly = await MainActor.run { lumen.meetingTranscript.trimmingCharacters(in: .whitespacesAndNewlines) }
             // Build 109: log both transcript sources so we can see WHICH branch
             // uploadMeeting takes and whether either field is empty. This is the
             // single most important data point for diagnosing empty recap emails.
             RecordingDiagnostics.shared.log(.ui, "uploadMeeting: rawFull=\(rawFull.count) chars, meetingOnly=\(meetingOnly.count) chars")
-            // Append any tail text after last Ora exchange
+            // Append any tail text after last Brioche exchange
             let lastEnd = await MainActor.run { lumen.lastOraExchangeEndIndex }
             let tailText: String
             if lastEnd < rawFull.count {
@@ -1126,7 +1134,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
             let attendeesCopy = await MainActor.run { attendees }
             let organizer = await MainActor.run { profileService.userName }
 
-            // transcript is already clean (meetingTranscript strips Ora exchanges in real time)
+            // transcript is already clean (meetingTranscript strips Brioche exchanges in real time)
             let cleanTranscript = transcript
 
             // Ask Groq for a structured summary + action items if we have transcript
@@ -1152,7 +1160,11 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 )
             }
 
-            // Fall back to Ora Q&A insights if Groq summary failed
+            // Per-meeting AI cost (live Q&A + summary + speaker labels), on-device only.
+            let meetingCost = await GroqUsageTracker.shared.finishMeeting()
+            RecordingDiagnostics.shared.log(.ui, "uploadMeeting: AI cost this meeting = $\(String(format: "%.4f", meetingCost)); summary=\(summary != nil), speakers=\(speakerTranscript != nil)")
+
+            // Fall back to Brioche Q&A insights if Groq summary failed
             if summary == nil && !insights.isEmpty {
                 summary = insights.map { "Q: \($0.question)\nA: \($0.answer)" }.joined(separator: "\n\n")
             }
@@ -1180,7 +1192,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 // is gone and no sheet can present from it.
                 if !cleanTranscript.isEmpty || summary != nil || !attendeesCopy.isEmpty {
                     let subject = "Meeting Recap - \(meeting.createdAt.formatted(date: .abbreviated, time: .omitted))"
-                    var body = "Meeting Recap — ORA\n"
+                    var body = "Meeting Recap — BRIOCHE\n"
                     body += "Date: \(meeting.createdAt.formatted(date: .long, time: .shortened))\n"
                     if let org = meeting.organizerName, !org.isEmpty { body += "Organizer: \(org)\n" }
                     if !attendeesCopy.isEmpty {
@@ -1194,7 +1206,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                         body += "\n"
                     }
                     if let ins = meeting.insights, !ins.isEmpty {
-                        body += "ORA INSIGHTS\n"
+                        body += "BRIOCHE INSIGHTS\n"
                         for i in ins { body += "Q: \(i.question)\nA: \(i.answer)\n\n" }
                     }
                     // Build 98: prefer speaker-attributed transcript in email; fall back to raw
@@ -1203,7 +1215,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                     } else if !cleanTranscript.isEmpty {
                         body += "FULL TRANSCRIPT\n\(cleanTranscript)\n"
                     }
-                    body += "\n— Sent via ORA · AI Meeting Intelligence"
+                    body += "\n— Sent via BRIOCHE · AI Meeting Intelligence"
                     let recipientEmails = attendeesCopy
                         .map { $0.email.trimmingCharacters(in: .whitespacesAndNewlines) }
                         .filter { !$0.isEmpty }
@@ -1221,12 +1233,6 @@ struct RecordingView<T: APIServiceProtocol>: View {
     }
 
     func summarizeWithGroq(transcript: String) async throws -> SummaryResult {
-        let url = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(Config.groqKey)", forHTTPHeaderField: "Authorization")
-
         let prompt = """
         You are summarizing a business meeting transcript. The transcript may contain speech recognition artifacts. Ignore any fragments that look like AI assistant commands or responses. Focus only on the human meeting conversation.
 
@@ -1254,16 +1260,12 @@ struct RecordingView<T: APIServiceProtocol>: View {
         \(transcript.prefix(100000))
         """
 
-        let body: [String: Any] = [
-            "model": Config.groqModel,
-            "max_tokens": 1500,
-            "messages": [["role": "user", "content": prompt]]
-        ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, _) = try await URLSession.shared.data(for: request)
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        let content = (json?["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any]
-        let text = (content?["content"] as? String) ?? ""
+        let text = try await GroqClient.chat(
+            messages: [.init(role: "user", content: prompt)],
+            temperature: 0.3,
+            maxCompletionTokens: 4000,
+            timeoutSeconds: 60
+        )
 
         // Build 90: parse Plaud-style structured response with named sections.
         // The full structured text becomes `summary`. Action items are also

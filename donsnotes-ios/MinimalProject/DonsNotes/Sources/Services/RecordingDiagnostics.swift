@@ -85,7 +85,7 @@ final class RecordingDiagnostics: ObservableObject {
     /// Copyable, shareable plain-text export of the full log.
     /// Includes a header with device info so the log is self-contained.
     func exportText() -> String {
-        var out = "=== Ora Recording Diagnostics ===\n"
+        var out = "=== Brioche Recording Diagnostics ===\n"
         out += "Exported: \(formatter.string(from: Date()))\n"
         out += "Build: \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?")\n"
         out += "Entries: \(entries.count) (max \(maxEntries))\n"

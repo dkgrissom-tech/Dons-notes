@@ -7,17 +7,12 @@ struct OnboardingView: View {
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     @State private var currentPage = 0
 
-    // Referral step
-    @State private var referralCode = ""
-    @State private var referralError = false
-    @State private var referralSuccess = false
-
     private let pages: [OnboardingPage] = [
-        OnboardingPage(title: "Meet ORA",
+        OnboardingPage(title: "Meet BRIOCHE",
                        subtitle: "Your AI meeting intelligence.\nAlways listening. Never missing a word.",
                        icon: "circle.hexagongrid.fill"),
-        OnboardingPage(title: "Just say Ora",
-                       subtitle: "Ask questions mid-meeting.\nORA answers instantly — voice or silent.",
+        OnboardingPage(title: "Just say Brioche",
+                       subtitle: "Ask questions mid-meeting.\nOra answers in seconds (Brioche Pro).",
                        icon: "waveform.badge.mic"),
         OnboardingPage(title: "Every Detail. Captured.",
                        subtitle: "Transcription, summaries, action items.\nAll automatically organized.",
@@ -71,61 +66,17 @@ struct OnboardingView: View {
                     .frame(height: 140)
                     .animation(.easeInOut(duration: 0.3), value: currentPage)
                 } else {
-                    // Referral step
-                    VStack(spacing: 20) {
-                        Text("Got a referral code?")
-                            .font(.system(size: 24, weight: .thin, design: .monospaced))
+                    // Plan step — no unlock codes; Pro is sold only through the App Store.
+                    VStack(spacing: 16) {
+                        Text("Start free")
+                            .font(.system(size: 28, weight: .thin, design: .monospaced))
                             .foregroundColor(.white)
                             .multilineTextAlignment(.center)
-                        Text("Enter it below for 30 days of Ora Pro free.")
+                        Text("\(UsageLimits.freeMeetingsPerMonth) meetings a month, on us.\nGo unlimited with Brioche Pro anytime.")
                             .font(.system(size: 15))
                             .foregroundColor(LM.Colors.textSecondary)
                             .multilineTextAlignment(.center)
-
-                        TextField("Enter code (e.g. ABC123)", text: $referralCode)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                            .font(.system(size: 22, weight: .semibold, design: .monospaced))
-                            .foregroundColor(LM.Colors.cyan)
-                            .multilineTextAlignment(.center)
-                            .padding(.vertical, 12)
-                            .padding(.horizontal, 16)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(LM.Colors.cyan.opacity(0.4), lineWidth: 1)
-                            )
-                            .onChange(of: referralCode) { _, v in
-                                referralCode = String(v.uppercased().prefix(6))
-                                referralError = false; referralSuccess = false
-                            }
-
-                        if referralError {
-                            Text("Invalid code — please check and try again.")
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundColor(.red)
-                        }
-                        if referralSuccess {
-                            Text("30 days of Ora Pro unlocked!")
-                                .font(.system(size: 13, design: .monospaced))
-                                .foregroundColor(LM.Colors.cyan)
-                        }
-
-                        Button("Apply Code") {
-                            if ReferralService.shared.applyReferralCode(referralCode) {
-                                referralSuccess = true
-                            } else {
-                                referralError = true
-                            }
-                        }
-                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(LM.Colors.cyan)
-                        .cornerRadius(27)
-                        .disabled(referralCode.count != 6)
-                        .opacity(referralCode.count == 6 ? 1.0 : 0.4)
-                        .padding(.horizontal, 32)
+                            .lineSpacing(6)
                     }
                     .padding(.horizontal, 32)
                     .frame(height: 140)
@@ -175,11 +126,11 @@ struct OnboardingView: View {
                 Spacer().frame(height: 48)
             }
 
-            // ORA label top-right
+            // BRIOCHE label top-right
             VStack {
                 HStack {
                     Spacer()
-                    Text("ORA")
+                    Text("BRIOCHE")
                         .font(.system(size: 11, weight: .medium, design: .monospaced))
                         .foregroundColor(LM.Colors.cyan)
                         .tracking(6)
@@ -193,7 +144,7 @@ struct OnboardingView: View {
 
     private var buttonLabel: String {
         if currentPage < pages.count - 1 { return "Continue" }
-        if currentPage == pages.count - 1 { return "Activate ORA" }
+        if currentPage == pages.count - 1 { return "Activate BRIOCHE" }
         return "Get Started"
     }
 

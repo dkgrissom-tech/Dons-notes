@@ -106,7 +106,7 @@ class RealAPIService: ObservableObject, APIServiceProtocol {
     // MARK: - AI (now talks directly to Groq, no backend)
     func askAI(question: String, context: String) async throws -> String {
         let system = """
-        You are Ora, a calm, concise meeting assistant. Answer questions about the meeting context the user gives you. Keep answers short — 2-4 sentences unless asked for detail. Never invent facts not in the context.
+        You are Brioche, a calm, concise meeting assistant. Answer questions about the meeting context the user gives you. Keep answers short — 2-4 sentences unless asked for detail. Never invent facts not in the context.
         """
         let user = """
         Meeting context:
@@ -142,7 +142,7 @@ class RealAPIService: ObservableObject, APIServiceProtocol {
         // OPEN QUESTIONS / NEXT STEPS); action_items also returned separately
         // for the UI's dedicated action-items section.
         let system = """
-        You are Ora, a meeting-summary assistant. Given a raw transcript, produce a STRUCTURED summary AND a separate action items list.
+        You are Brioche, a meeting-summary assistant. Given a raw transcript, produce a STRUCTURED summary AND a separate action items list.
 
         For the "summary" field, write a multi-section text block using these EXACT section headers in ALL CAPS, each on its own line. Skip a section if there is genuinely nothing to put there (do not write "none" or "N/A"). Bullets start with "- ". No markdown, no emojis.
 
