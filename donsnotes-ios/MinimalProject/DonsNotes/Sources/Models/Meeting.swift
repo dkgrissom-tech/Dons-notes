@@ -16,8 +16,8 @@ enum MeetingStatus: String, Codable {
         case .pending: return "Pending"
         case .transcribing: return "Transcribing..."
         case .summarizing: return "Summarizing..."
-        case .completed: return "Completed"
-        case .sent: return "Email Sent"
+        case .completed: return "Draft ready to send"
+        case .sent: return "Sent"
         case .failed: return "Failed"
         }
     }

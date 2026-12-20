@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - Ask Ora
+// MARK: - Ask Brioche
 // Cross-meeting memory: query all past meetings with a single natural-language question.
 // Uses Groq (llama-3.3-70b) with all meeting summaries + transcripts as context.
 
@@ -43,7 +43,7 @@ struct AskOraView: View {
                 // Header
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("ASK ORA")
+                        Text("ASK BRIOCHE")
                             .font(LM.Fonts.mono(11, weight: .bold))
                             .foregroundColor(LM.Colors.cyan)
                             .tracking(3)
@@ -80,7 +80,7 @@ struct AskOraView: View {
                                 .foregroundColor(LM.Colors.textSecondary)
                                 .multilineTextAlignment(.center)
 
-                            Text("Ora searches across all \(meetings.filter { $0.status == .completed || $0.status == .sent }.count) recorded meetings")
+                            Text("Brioche searches across all \(meetings.filter { $0.status == .completed || $0.status == .sent }.count) recorded meetings")
                                 .font(LM.Fonts.text(12))
                                 .foregroundColor(LM.Colors.textTertiary)
                                 .multilineTextAlignment(.center)
@@ -141,10 +141,10 @@ struct AskOraView: View {
                                             .cornerRadius(LM.Radius.md)
                                             .frame(maxWidth: 280, alignment: .trailing)
                                     }
-                                    // Ora answer bubble
+                                    // Brioche answer bubble
                                     HStack {
                                         VStack(alignment: .leading, spacing: 4) {
-                                            Text("ORA")
+                                            Text("BRIOCHE")
                                                 .font(LM.Fonts.mono(9, weight: .bold))
                                                 .foregroundColor(LM.Colors.cyan)
                                                 .tracking(2)
@@ -273,7 +273,7 @@ struct AskOraView: View {
         Task {
             do {
                 let systemPrompt = """
-You are Ora, an AI meeting assistant with access to the user's complete meeting history.
+You are Brioche, an AI meeting assistant with access to the user's complete meeting history.
 Answer the user's question using only the information in the meeting transcripts and summaries provided.
 Be specific — cite dates, names, and decisions when relevant.
 If the answer isn't in any meeting, say so clearly.

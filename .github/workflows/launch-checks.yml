@@ -1,0 +1,59 @@
+name: Launch checks (IAP + Groq cost)
+on:
+  push:
+    branches: ['launch/**']
+    paths: ['scripts/**', '.github/workflows/launch-checks.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'inspect | apply | verify | rename | audit'
+        default: verify
+
+jobs:
+  iap:
+    runs-on: ubuntu-latest
+    env:
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY_PEM: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+      MODE: ${{ github.event.inputs.mode || 'verify' }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pyjwt cryptography
+      - run: python3 scripts/asc_iap.py "$MODE"
+
+  # Captures the real paywall in a simulator and uploads it as each product's
+  # App Review screenshot (moves products out of MISSING_METADATA).
+  review-screenshot:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY_PEM: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for simulator
+        working-directory: donsnotes-ios/MinimalProject
+        run: |
+          xcodebuild -project DonsNotes.xcodeproj -scheme DonsNotes -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Capture paywall
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for r,v in d.items() if 'iOS' in r for x in v if 'iPhone' in x['name'] and 'Pro Max' in x['name']]; c=c or [x for r,v in d.items() if 'iOS' in r for x in v if 'iPhone' in x['name']]; print(c[-1]['udid'])")
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+          APP=$(find donsnotes-ios/MinimalProject/build/Build/Products -name "*.app" -maxdepth 3 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.donsnotes.app -ORAShowPaywall
+          sleep 12
+          xcrun simctl io "$UDID" screenshot paywall.png
+          sips -s format jpeg -s formatOptions 90 paywall.png --out paywall.jpg
+          sips -g pixelWidth -g pixelHeight paywall.jpg
+      - uses: actions/upload-artifact@v4
+        with: { name: paywall-screenshot, path: paywall.jpg }
+      - run: pip3 install -q --break-system-packages pyjwt cryptography || pip3 install -q pyjwt cryptography
+      - run: python3 scripts/asc_iap.py screenshot paywall.jpg
