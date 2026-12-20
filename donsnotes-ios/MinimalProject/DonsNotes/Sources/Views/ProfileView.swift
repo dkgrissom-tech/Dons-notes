@@ -1,8 +1,12 @@
 import SwiftUI
+import EventKit
+import UIKit
 
 struct ProfileView: View {
     @ObservedObject var profileService = ProfileService.shared
     @ObservedObject var subscriptionService = SubscriptionService.shared
+    @ObservedObject var boardroomSettings = BoardroomSettings.shared
+    @ObservedObject var calendarService = CalendarService.shared
     @State private var name: String = ""
     @State private var isShowingPricing = false
     @State private var isShowingShareSheet = false
@@ -18,6 +22,18 @@ struct ProfileView: View {
             Form {
                 Section(header: Text("User Information")) {
                     TextField("Display Name", text: $name)
+                }
+
+                // MARK: - Boardroom Mode
+                Section(header: Text("Boardroom Mode"),
+                        footer: Text("Brioche never speaks aloud — mid-meeting answers appear on screen only, and the recording screen switches to a small, discreet indicator. You can also switch this on the recording screen.")) {
+                    Toggle("Boardroom (silent) mode", isOn: $boardroomSettings.isEnabled)
+                }
+
+                // MARK: - Calendar
+                Section(header: Text("Calendar"),
+                        footer: Text("Your calendar is read on this iPhone only, to title a meeting and pre-fill its attendees. Nothing from your calendar is uploaded.")) {
+                    calendarSettingsContent
                 }
 
                 // MARK: - Share
@@ -86,6 +102,7 @@ struct ProfileView: View {
             .navigationTitle("Profile Settings")
             .onAppear {
                 self.name = profileService.userName
+                calendarService.refreshAuthorizationStatus()
             }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -110,6 +127,44 @@ struct ProfileView: View {
             monthTokens = m.tokens
             monthCost = m.costUSD
             avgCostPerMeeting = m.avgCostPerMeeting
+        }
+    }
+
+    // MARK: - Calendar Settings Content
+    // One calm state per authorization status. Denied is not an error — the
+    // app works exactly as it did before calendar existed (manual title and
+    // attendees); the text just says so and points at the system setting.
+    @ViewBuilder
+    private var calendarSettingsContent: some View {
+        switch calendarService.authorizationStatus {
+        case .fullAccess:
+            Label("Calendar access is on", systemImage: "calendar.badge.checkmark")
+            Text("When you start a meeting, you can pick an event to pre-fill its title and attendees.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+        case .notDetermined:
+            Text("Calendar is off. Turn it on and Brioche can pre-fill a new meeting's title and attendees from an event you pick.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            Button("Allow Calendar Access") {
+                Task { await calendarService.requestAccess() }
+            }
+        case .writeOnly:
+            Text("Calendar is set to add-events-only, which Brioche can't read. Allow full access to pre-fill meetings from your events.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            Button("Allow Full Calendar Access") {
+                Task { await calendarService.requestAccess() }
+            }
+        default:
+            Text("Calendar is off, so meetings can't be pre-filled from your events. Everything else works as before — just add the title and attendees by hand. To turn it on later: Settings → Privacy & Security → Calendars → Brioche.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    UIApplication.shared.open(url)
+                }
+            }
         }
     }
 

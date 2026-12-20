@@ -3,6 +3,7 @@ import Speech
 import AVFoundation
 import MessageUI
 import CoreTelephony
+import EventKit
 
 // Architecture:
 //   - SpeechRecognizerService is the SOLE owner of the audio session/engine while recording.
@@ -47,6 +48,16 @@ struct RecordingView<T: APIServiceProtocol>: View {
     // Build 96: Pre-meeting brief
     @State private var preMeetingBrief: Meeting? = nil
     @State private var briefExpanded: Bool = false
+
+    // Boardroom (silent) mode — shared settings; gates LUMEN's speech in
+    // LUMENService and drives the discreet recording UI + quick toggle below.
+    @ObservedObject var boardroomSettings = BoardroomSettings.shared
+
+    // Calendar pre-fill — a title for this meeting (typed, or filled from a
+    // matched calendar event) plus the event picker sheet.
+    @ObservedObject var calendarService = CalendarService.shared
+    @State private var meetingTitle: String = ""
+    @State private var showCalendarPicker: Bool = false
 
     private var elapsedFormatted: String {
         let m = elapsedSeconds / 60
@@ -113,6 +124,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 }
             }
             .onAppear {
+                calendarService.refreshAuthorizationStatus()
                 Task { await contactService.syncContacts(from: apiService) }
                 // Seed attendees from a repeated meeting — only if not already populated
                 if attendees.isEmpty && !preloadedAttendees.isEmpty {
@@ -151,6 +163,13 @@ struct RecordingView<T: APIServiceProtocol>: View {
         .sheet(isPresented: $diagnosticSheetVisible) {
             DiagnosticLogSheet(isPresented: $diagnosticSheetVisible)
         }
+        // Calendar event picker — picking an event pre-fills the meeting
+        // title and attendees on the setup screen.
+        .sheet(isPresented: $showCalendarPicker) {
+            CalendarEventPickerView { option in
+                applyCalendarEvent(option)
+            }
+        }
     }
 
     // MARK: - Setup Screen
@@ -170,6 +189,42 @@ struct RecordingView<T: APIServiceProtocol>: View {
                     }
                 }
                 .padding(.top, LM.Space.md)
+
+                VStack(alignment: .leading, spacing: LM.Space.sm) {
+                    LUMENSectionHeader(title: "Meeting", icon: "calendar")
+                        .padding(.horizontal, LM.Space.md)
+                    LUMENTextField(
+                        placeholder: "Meeting title (optional)",
+                        text: $meetingTitle,
+                        icon: "textformat",
+                        submitLabel: .done
+                    )
+                    .padding(.horizontal, LM.Space.md)
+                    // Hidden only when access is hard-denied — Settings carries
+                    // the calm explanation there. Not-determined and write-only
+                    // states are explained inside the picker itself.
+                    if calendarService.authorizationStatus != .denied && calendarService.authorizationStatus != .restricted {
+                        Button(action: openCalendarPicker) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "calendar.badge.plus")
+                                    .font(LM.Fonts.text(13))
+                                Text("Match a calendar event")
+                                    .font(LM.Fonts.text(13, weight: .medium))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(LM.Fonts.text(11))
+                                    .foregroundColor(LM.Colors.textTertiary)
+                            }
+                            .foregroundColor(LM.Colors.cyan)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(LM.Colors.surface)
+                            .cornerRadius(LM.Radius.sm)
+                            .overlay(RoundedRectangle(cornerRadius: LM.Radius.sm).stroke(LM.Colors.borderDim, lineWidth: 1))
+                        }
+                        .padding(.horizontal, LM.Space.md)
+                    }
+                }
 
                 if !contactService.savedContacts.isEmpty {
                     VStack(alignment: .leading, spacing: LM.Space.sm) {
@@ -392,6 +447,13 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 }
                 .padding(.bottom, LM.Space.lg)
 
+                if boardroomSettings.isEnabled {
+                    // Boardroom mode: no animated orb, no waveform, no live
+                    // transcript on screen — just a small, dim indicator.
+                    // Brioche still listens for the wake word; answers arrive
+                    // as on-screen text (LUMENService.canSpeak gates all TTS).
+                    discreetRecordingCluster
+                } else {
                 // Live orb — tap to wake LUMEN AI, long-press to open diagnostics.
                 LUMENOrbView(
                     state: lumen.orbState,
@@ -452,8 +514,10 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 }
                 .frame(height: 52)
                 .padding(.top, LM.Space.sm)
+                }
 
-
+                // Boardroom quick toggle — one tap, works mid-meeting.
+                boardroomToggleChip
 
                 Spacer()
 
@@ -629,6 +693,59 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 .zIndex(1000)  // Always on top.
             }
         }
+    }
+
+    // MARK: - Boardroom (Silent) Mode UI
+
+    /// Discreet replacement for the orb + waveform + live transcript while
+    /// Boardroom mode is on: a small dim dot and one quiet line of text.
+    /// Nothing on screen moves or glows beyond the dot's slow pulse.
+    private var discreetRecordingCluster: some View {
+        VStack(spacing: LM.Space.sm) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(LM.Colors.red.opacity(0.5))
+                    .frame(width: 9, height: 9)
+                    .modifier(PulseModifier(color: LM.Colors.red))
+                Text("RECORDING")
+                    .font(LM.Fonts.mono(10, weight: .bold))
+                    .foregroundColor(LM.Colors.textTertiary)
+                    .tracking(2)
+            }
+            Text("Boardroom mode — Brioche is silent. Answers appear on screen only.")
+                .font(LM.Fonts.text(11))
+                .foregroundColor(LM.Colors.textGhost)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, LM.Space.xl)
+        }
+        .padding(.vertical, LM.Space.xl)
+    }
+
+    /// Quick Boardroom toggle for the recording screen, shown in both states.
+    /// Turning it on mid-answer silences Brioche immediately.
+    private var boardroomToggleChip: some View {
+        Button {
+            boardroomSettings.setEnabled(!boardroomSettings.isEnabled)
+            if boardroomSettings.isEnabled {
+                lumen.stopSpeaking()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "briefcase.fill")
+                    .font(LM.Fonts.text(11))
+                Text(boardroomSettings.isEnabled ? "BOARDROOM ON" : "BOARDROOM OFF")
+                    .font(LM.Fonts.mono(10, weight: .bold))
+                    .tracking(1.5)
+            }
+            .foregroundColor(boardroomSettings.isEnabled ? LM.Colors.amber : LM.Colors.textTertiary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(boardroomSettings.isEnabled ? LM.Colors.amber.opacity(0.12) : LM.Colors.surface)
+            .cornerRadius(LM.Radius.pill)
+            .overlay(RoundedRectangle(cornerRadius: LM.Radius.pill)
+                .stroke(boardroomSettings.isEnabled ? LM.Colors.amber.opacity(0.4) : LM.Colors.borderDim, lineWidth: 1))
+        }
+        .padding(.top, LM.Space.md)
     }
 
     // MARK: - Upload Screen
@@ -1021,6 +1138,42 @@ struct RecordingView<T: APIServiceProtocol>: View {
         updatePreMeetingBrief()
     }
 
+    // MARK: - Calendar Pre-fill
+
+    /// Opens the event picker, requesting access first if it has never been
+    /// asked for. Denied users never reach this — the setup screen hides the
+    /// button for them and Settings carries the explanation.
+    func openCalendarPicker() {
+        calendarService.refreshAuthorizationStatus()
+        if calendarService.authorizationStatus == .notDetermined {
+            Task {
+                if await calendarService.requestAccess() {
+                    await MainActor.run { showCalendarPicker = true }
+                }
+            }
+        } else {
+            showCalendarPicker = true
+        }
+    }
+
+    /// Applies a picked calendar event: its title becomes the meeting title
+    /// and its attendees are merged into the attendee list (deduped by
+    /// email) alongside anything added by hand. Everything the event carried
+    /// stays on this phone — it reaches the recap email draft only as the
+    /// recipients/title the user reviews and sends, exactly like hand-typed
+    /// attendees. No calendar data is added to any Groq prompt: diarization
+    /// already receives attendee names for manually entered attendees, and
+    /// this changes nothing about that flow.
+    func applyCalendarEvent(_ option: CalendarEventOption) {
+        meetingTitle = option.title
+        for attendee in option.attendees {
+            if !attendees.contains(where: { $0.email.lowercased() == attendee.email.lowercased() }) {
+                attendees.append(attendee)
+            }
+        }
+        updatePreMeetingBrief()
+    }
+
     // Build 96: Pre-meeting brief — find the most recent past meeting that includes any current attendee
     func updatePreMeetingBrief() {
         guard !attendees.isEmpty else { withAnimation { preMeetingBrief = nil }; return }
@@ -1132,6 +1285,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
             RecordingDiagnostics.shared.log(.ui, "uploadMeeting: chosen transcript=\(transcript.count) chars (\(meetingOnly.isEmpty ? "rawFull" : "meetingOnly") branch)")
             let insights = await MainActor.run { lumen.insights }
             let attendeesCopy = await MainActor.run { attendees }
+            let titleCopy = await MainActor.run { meetingTitle.trimmingCharacters(in: .whitespacesAndNewlines) }
             let organizer = await MainActor.run { profileService.userName }
 
             // transcript is already clean (meetingTranscript strips Brioche exchanges in real time)
@@ -1180,6 +1334,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 createdAt: Date(),
                 actionItems: actionItems,
                 insights: insights.isEmpty ? nil : insights,
+                title: titleCopy.isEmpty ? nil : titleCopy,
                 speakerTranscript: speakerTranscript
             )
             await MainActor.run {
@@ -1191,9 +1346,11 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 // Present share sheet BEFORE dismissing — once dismiss() fires the view
                 // is gone and no sheet can present from it.
                 if !cleanTranscript.isEmpty || summary != nil || !attendeesCopy.isEmpty {
-                    let subject = "Meeting Recap - \(meeting.createdAt.formatted(date: .abbreviated, time: .omitted))"
+                    let subject = meeting.title.map { "Meeting Recap - \($0)" }
+                        ?? "Meeting Recap - \(meeting.createdAt.formatted(date: .abbreviated, time: .omitted))"
                     var body = "Meeting Recap — BRIOCHE\n"
                     body += "Date: \(meeting.createdAt.formatted(date: .long, time: .shortened))\n"
+                    if let t = meeting.title, !t.isEmpty { body += "Meeting: \(t)\n" }
                     if let org = meeting.organizerName, !org.isEmpty { body += "Organizer: \(org)\n" }
                     if !attendeesCopy.isEmpty {
                         body += "Attendees: \(attendeesCopy.map { "\($0.name) <\($0.email)>" }.joined(separator: ", "))\n"

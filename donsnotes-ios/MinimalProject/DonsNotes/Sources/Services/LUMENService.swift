@@ -77,6 +77,16 @@ final class LUMENService: ObservableObject {
         UserDefaults.standard.set(enabled, forKey: voiceToggleKey)
     }
 
+    // MARK: - Boardroom (Silent) Mode
+    // When Boardroom mode is on, Brioche must never make a sound. Every TTS
+    // entry point — speak(), speakWake(), speakAck() and the spoken answer in
+    // triggerQuestion — funnels through `canSpeak`, so this one gate silences
+    // them all. Wake-word listening is NOT gated: Brioche still hears the
+    // trigger and still answers, the answer just lands on screen as text
+    // (currentAnswer + isShowingResponse drive LUMENResponseOverlay).
+    var isBoardroomModeEnabled: Bool { BoardroomSettings.shared.isEnabled }
+    private var canSpeak: Bool { isVoiceEnabled && !isBoardroomModeEnabled }
+
     // MARK: - Transcript Processing
     //
     // Character offset of the END of the last "ora" match we already handled.
@@ -313,7 +323,7 @@ final class LUMENService: ObservableObject {
                     self.orbState = .responding   // speaking
                     let insight = LUMENInsight(question: question, answer: answer)
                     self.insights.insert(insight, at: 0)
-                    if self.isVoiceEnabled {
+                    if self.canSpeak {
                         // Run as a stored task so stopSpeaking() can cancel it
                         self.speakTask?.cancel()
                         self.speakTask = Task {
@@ -374,7 +384,7 @@ final class LUMENService: ObservableObject {
 
     // MARK: - ElevenLabs TTS
     func speak(text: String) async {
-        guard isVoiceEnabled else { return }
+        guard canSpeak else { return }
 
         let url = URL(string: "https://api.elevenlabs.io/v1/text-to-speech/\(elevenLabsVoiceId)")!
         var request = URLRequest(url: url)
@@ -428,13 +438,13 @@ final class LUMENService: ObservableObject {
     // Quick spoken acknowledgement when the trigger fires, before the answer is ready.
     // Called immediately when user taps the orb to wake LUMEN.
     func speakWake() {
-        guard isVoiceEnabled else { return }
+        guard canSpeak else { return }
         Task { await speak(text: "Yes.") }
     }
 
     // Called just before delivering the answer.
     func speakAck() {
-        guard isVoiceEnabled else { return }
+        guard canSpeak else { return }
         Task { await speak(text: "I'm on it.") }
     }
 
