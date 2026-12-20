@@ -33,14 +33,6 @@ final class LUMENService: ObservableObject {
     @Published var isProcessing: Bool = false
     @Published var isAwake: Bool = false     // true after orb tap, waiting for question
     @Published var isShowingPaywall: Bool = false  // triggers PlansView sheet when free user tries AI
-    @Published var debugLog: String = ""  // visible on screen during recording — remove before App Store
-
-    private func dbg(_ msg: String) {
-        let ts = String(format: "%.1f", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000))
-        Task { @MainActor in
-            self.debugLog = "[\(ts)] \(msg)\n" + self.debugLog.components(separatedBy: "\n").prefix(6).joined(separator: "\n")
-        }
-    }
 
     // Trigger detection
     private let triggerWords = ["hey", "ora"]
@@ -183,10 +175,8 @@ final class LUMENService: ObservableObject {
         let afterTrigger = String(text[origStart...]).trimmingCharacters(in: .whitespacesAndNewlines)
 
         if afterTrigger.count > 3 {
-            dbg("ORA+Q(\(afterTrigger.count)ch): \(afterTrigger.prefix(25))")
             bufferQuestionAndWaitForSilence(question: afterTrigger, context: fullContext)
         } else {
-            dbg("ORA alone -> captureNextSentence")
             captureNextSentence = true
             triggerDetectedAt = Date()
         }
@@ -214,7 +204,6 @@ final class LUMENService: ObservableObject {
                     let wordEnd = afterTrigger.index(afterTrigger.startIndex, offsetBy: min(noise.count, afterTrigger.count))
                     afterTrigger = String(afterTrigger[wordEnd...]).trimmingCharacters(in: .whitespacesAndNewlines)
                 }
-                dbg("noise stripped: \(noise)")
                 break
             }
         }
@@ -308,7 +297,6 @@ final class LUMENService: ObservableObject {
         triggerDetectedAt = nil
         lastQuestionUpdateAt = nil
 
-        dbg("GROQ->: \(question.prefix(30))")
         Task { @MainActor in
             self.isProcessing = true
             self.currentQuestion = question
