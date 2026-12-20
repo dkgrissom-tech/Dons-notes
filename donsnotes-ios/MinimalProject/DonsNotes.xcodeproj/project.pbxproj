@@ -40,6 +40,9 @@
         BB000000100000001 /* GroqClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000100000101 /* GroqClient.swift */; };
         BB000000100000002 /* GroqUsageTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000100000102 /* GroqUsageTracker.swift */; };
         BB000000100000003 /* LocalContactsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000100000103 /* LocalContactsStore.swift */; };
+        DD000000100000201 /* BoardroomSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000101 /* BoardroomSettings.swift */; };
+        DD000000100000202 /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000102 /* CalendarService.swift */; };
+        DD000000100000203 /* CalendarEventPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000103 /* CalendarEventPickerView.swift */; };
 /* END PBXBuildFile */
 
 /* BEGIN PBXFileReference */
@@ -78,6 +81,9 @@
         BB000000100000101 /* GroqClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroqClient.swift; sourceTree = "<group>"; };
         BB000000100000102 /* GroqUsageTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroqUsageTracker.swift; sourceTree = "<group>"; };
         BB000000100000103 /* LocalContactsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalContactsStore.swift; sourceTree = "<group>"; };
+        DD000000100000101 /* BoardroomSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardroomSettings.swift; sourceTree = "<group>"; };
+        DD000000100000102 /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarService.swift; sourceTree = "<group>"; };
+        DD000000100000103 /* CalendarEventPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventPickerView.swift; sourceTree = "<group>"; };
 /* END PBXFileReference */
 
 /* BEGIN PBXFrameworksBuildPhase */
@@ -162,6 +168,8 @@
                 BB000000100000101 /* GroqClient.swift */,
                 BB000000100000102 /* GroqUsageTracker.swift */,
                 BB000000100000103 /* LocalContactsStore.swift */,
+                DD000000100000101 /* BoardroomSettings.swift */,
+                DD000000100000102 /* CalendarService.swift */,
 
             );
             path = Services;
@@ -180,6 +188,7 @@
                 AA000000100000004 /* OnboardingView.swift */,
                 CC000000100000101 /* AskOraView.swift */,
                 CC000000100000102 /* OraHelpView.swift */,
+                DD000000100000103 /* CalendarEventPickerView.swift */,
 
             );
             path = Views;
@@ -303,6 +312,9 @@
                 AA000000100000008 /* OnboardingView.swift in Sources */,
                 CC000000100000001 /* AskOraView.swift in Sources */,
                 CC000000100000002 /* OraHelpView.swift in Sources */,
+                DD000000100000201 /* BoardroomSettings.swift in Sources */,
+                DD000000100000202 /* CalendarService.swift in Sources */,
+                DD000000100000203 /* CalendarEventPickerView.swift in Sources */,
             );
             runOnlyForDeploymentPostprocessing = 0;
         };
