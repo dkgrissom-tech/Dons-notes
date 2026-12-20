@@ -11,13 +11,6 @@ class MockAPIService: ObservableObject, APIServiceProtocol {
         Attendee(email: "jane@example.com", name: "Jane")
     ]
     
-    func uploadMeeting(audioURL: URL, attendees: [Attendee], organizerName: String?) async throws -> Meeting {
-        try await Task.sleep(nanoseconds: 2 * 1_000_000_000)
-        let newMeeting = Meeting(id: UUID(), status: .pending, audioUrl: nil, transcript: nil, summary: nil, attendees: attendees, organizerName: organizerName, createdAt: Date())
-        meetings.insert(newMeeting, at: 0)
-        return newMeeting
-    }
-    
     func fetchMeetings() async throws -> [Meeting] {
         try await Task.sleep(nanoseconds: 500_000_000)
         MeetingCacheService.shared.saveMeetings(meetings)
