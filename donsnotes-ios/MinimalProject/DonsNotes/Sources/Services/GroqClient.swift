@@ -35,7 +35,6 @@ enum GroqClient {
 
     // MARK: - Endpoints
     private static let chatURL = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
-    private static let transcriptionURL = URL(string: "https://api.groq.com/openai/v1/audio/transcriptions")!
 
     // MARK: - Chat (replaces askAI)
 
@@ -97,52 +96,6 @@ enum GroqClient {
 
         guard let content = first.message.content, !content.isEmpty else { throw GroqError.decodingFailed }
         return content
-    }
-
-    // MARK: - Transcription (replaces backend Whisper step)
-
-    static func transcribe(audioURL: URL,
-                           model: String = "whisper-large-v3-turbo",
-                           timeoutSeconds: TimeInterval = 60) async throws -> String {
-        let key = Config.groqKey
-        guard !key.isEmpty else { throw GroqError.missingAPIKey }
-
-        var request = URLRequest(url: transcriptionURL)
-        request.httpMethod = "POST"
-        request.timeoutInterval = timeoutSeconds
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-
-        let boundary = "Boundary-\(UUID().uuidString)"
-        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-
-        var body = Data()
-        // file part
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"file\"; filename=\"audio.m4a\"\r\n".data(using: .utf8)!)
-        body.append("Content-Type: audio/m4a\r\n\r\n".data(using: .utf8)!)
-        body.append(try Data(contentsOf: audioURL))
-        body.append("\r\n".data(using: .utf8)!)
-        // model part
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"model\"\r\n\r\n".data(using: .utf8)!)
-        body.append("\(model)\r\n".data(using: .utf8)!)
-        // response_format part
-        body.append("--\(boundary)\r\n".data(using: .utf8)!)
-        body.append("Content-Disposition: form-data; name=\"response_format\"\r\n\r\n".data(using: .utf8)!)
-        body.append("text\r\n".data(using: .utf8)!)
-        body.append("--\(boundary)--\r\n".data(using: .utf8)!)
-
-        let (data, response) = try await URLSession.shared.upload(for: request, from: body)
-        try Self.validate(response: response, data: data)
-
-        // Groq returns plain text when response_format=text
-        guard let transcript = String(data: data, encoding: .utf8) else {
-            throw GroqError.decodingFailed
-        }
-
-        await GroqUsageTracker.shared.recordTranscriptionCall()
-
-        return transcript.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - Speaker Diarization
