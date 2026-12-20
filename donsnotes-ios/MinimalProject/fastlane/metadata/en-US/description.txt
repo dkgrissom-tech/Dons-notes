@@ -9,6 +9,8 @@ HOW IT WORKS
 • A draft, never an auto-send — every recap becomes an email draft that you review, edit and send yourself
 • Your meetings stay yours — replay recordings, share them, and search across everything
 • Ask Brioche (Pro) — ask questions across all your saved meetings, not just the last one
+• Boardroom mode — one tap and Brioche goes silent and discreet: mid-meeting answers appear on screen only, and nothing is ever spoken aloud
+• Start from your calendar — pick one of today's events and Brioche pre-fills the meeting title and attendees (your calendar is read on your iPhone only, never uploaded)
 
 PRIVACY, PLAINLY
 
