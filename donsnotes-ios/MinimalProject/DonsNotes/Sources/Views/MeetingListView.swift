@@ -52,6 +52,26 @@ struct MeetingListView<T: APIServiceProtocol>: View {
     }
 
     private func deleteMeeting(_ meeting: Meeting) {
+        // Deleting a meeting must also delete its audio file from Documents —
+        // PRIVACY.md promises nothing is kept after a meeting is deleted.
+        if let audioRef = meeting.audioUrl, !audioRef.isEmpty {
+            let fm = FileManager.default
+            let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            var candidates: [URL] = []
+            if let url = URL(string: audioRef), url.isFileURL {
+                // Stored form today: an absolute file:// URL. The container
+                // path inside it can go stale after a reinstall/restore, so
+                // also try the same filename in the CURRENT Documents folder.
+                candidates.append(url)
+                candidates.append(docs.appendingPathComponent(url.lastPathComponent))
+            } else {
+                // Filename-only form: resolve against Documents.
+                candidates.append(docs.appendingPathComponent((audioRef as NSString).lastPathComponent))
+            }
+            for candidate in candidates where fm.fileExists(atPath: candidate.path) {
+                try? fm.removeItem(at: candidate)
+            }
+        }
         meetings.removeAll { $0.id == meeting.id }
         MeetingCacheService.shared.saveMeetings(meetings)
     }
