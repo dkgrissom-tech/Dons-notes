@@ -53,11 +53,6 @@ actor GroqUsageTracker {
         d.set(d.integer(forKey: monthOutKey) + completionTokens, forKey: monthOutKey)
     }
 
-    func recordTranscriptionCall() {
-        resetIfNewDay()
-        d.set(d.integer(forKey: transcriptionKey) + 1, forKey: transcriptionKey)
-    }
-
     func markMeetingStart() {
         resetIfNewMonth()
         meetingStartCost = monthCost
