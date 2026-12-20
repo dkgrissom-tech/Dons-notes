@@ -115,12 +115,16 @@ final class CalendarService: ObservableObject {
             if let organizer = event.organizer,
                organizer.url == participant.url,
                organizer.name == participant.name { continue }
-            // EKParticipant carries the address as a mailto: URL; the
-            // resource specifier is the bare address.
-            let email = (participant.url.resourceSpecifier ?? "")
+            // EKParticipant carries the address as a mailto: URL; strip the
+            // scheme from the absolute string to get the bare address.
+            var rawAddress = participant.url.absoluteString
+            if rawAddress.lowercased().hasPrefix("mailto:") {
+                rawAddress = String(rawAddress.dropFirst("mailto:".count))
+            }
+            let email = (rawAddress.removingPercentEncoding ?? rawAddress)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
                 .lowercased()
-            guard email.contains("@"), email.contains("."), !email.hasPrefix("mailto:") else { continue }
+            guard email.contains("@"), email.contains(".") else { continue }
             guard seen.insert(email).inserted else { continue }
             let trimmedName = participant.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let displayName = trimmedName.isEmpty
