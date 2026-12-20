@@ -1,50 +1,27 @@
-Lumen is the AI-powered meeting assistant that thinks with you — not just for you.
+Brioche is a private meeting assistant that lives on your iPhone. No bot joins your call. No account to create. Tap record, run your meeting, and Brioche does the note-taking.
 
-Tap the orb. Lumen wakes up. Ask anything about your meeting. Get an instant answer, spoken back to you in a calm British voice.
+HOW IT WORKS
 
-──────────────────────────
-WHAT LUMEN DOES
-──────────────────────────
+• Record in the room — Brioche records on your iPhone and transcribes live while you talk
+• Ask mid-meeting (Pro) — say "Brioche" or tap the orb, ask a question out loud, and hear a short spoken answer in a calm British voice
+• A recap the moment you stop — overview, key decisions, action items, open questions and next steps, written for you automatically
+• Speaker-labeled transcript — the full transcript with turns labeled by speaker
+• A draft, never an auto-send — every recap becomes an email draft that you review, edit and send yourself
+• Your meetings stay yours — replay recordings, share them, and search across everything
+• Ask Brioche (Pro) — ask questions across all your saved meetings, not just the last one
 
-• Live transcription — every word captured in real time, hands-free
-• LUMEN AI — tap the orb mid-meeting to ask questions, get summaries, or identify action items
-• Automatic meeting summaries — organized notes the moment you stop recording
-• Attendee tracking — add names and emails before you start, get a full meeting roster
-• Full-text search — find anything across all your meetings instantly
-• Meeting history — every recording stored, accessible forever
+PRIVACY, PLAINLY
 
-──────────────────────────
-THE LUMEN EXPERIENCE
-──────────────────────────
+Your meeting audio is recorded and stored on your iPhone, and it is never uploaded — not to us, not to anyone. Live transcription is handled by Apple's Speech framework (Apple may process speech on-device or on Apple's servers, under Apple's privacy policy).
 
-The Lumen orb isn't just a mic button. It's a living, reactive interface. Watch it pulse when you speak. See it spin when it's thinking. Hear Daniel — your British AI colleague — respond the moment you tap.
+To write your recap, the transcript text is sent to our AI provider (Groq). It is used only to generate your recap, your speaker labels and your answers. When Brioche speaks an answer aloud, only the text of that answer is sent to our voice provider (ElevenLabs) to be read out. Nothing else about your meetings leaves your phone.
 
-This isn't another boring transcription app. This is what meeting intelligence looks like.
+There is no Brioche account, no ads and no analytics in the app. We create no voiceprints of you or anyone in your meetings. We never train models on your meetings. And when you delete a meeting, its audio is deleted with it.
 
-──────────────────────────
-LUMEN PRO — UNLOCK EVERYTHING
-──────────────────────────
-
-• Unlimited meetings & recordings
-• LUMEN AI voice assistant (tap-to-ask)
-• British voice responses via ElevenLabs
-• Post-meeting AI chat — ask anything after the meeting ends
-• Calendar integration
-• Boardroom silent mode — visual-only responses
-
-──────────────────────────
-PRIVACY FIRST
-──────────────────────────
-
-Your audio never leaves your device until you choose to upload it. All AI processing uses your own secure API keys. No third-party servers store your meeting content.
-
-──────────────────────────
 PRICING
-──────────────────────────
 
-Free — 3 meetings/month, basic transcription
-Pro — $12.99/month — unlimited meetings + AI summaries
-Lumen Pro — $19.99/month — everything + AI voice assistant
-Lifetime — $149 one-time — all Pro features, forever
+Free — 2 meetings per month, with live transcript, AI recap and speaker-labeled transcript included
+Brioche Pro — $9.99/month, or $59.99/year with a 7-day free trial: unlimited meetings, mid-meeting voice Q&A, and Ask Brioche across all your meetings
+Lifetime — $149 one-time: everything in Pro, forever, no subscription
 
-Subscriptions auto-renew monthly. Cancel anytime in your Apple ID settings.
+Payment is charged to your Apple ID. Subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period, and you can manage or cancel anytime in your Apple ID subscription settings. The 7-day free trial applies to the annual plan only.
