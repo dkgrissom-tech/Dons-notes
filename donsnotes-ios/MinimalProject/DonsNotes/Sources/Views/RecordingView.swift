@@ -57,6 +57,7 @@ struct RecordingView<T: APIServiceProtocol>: View {
     // matched calendar event) plus the event picker sheet.
     @ObservedObject var calendarService = CalendarService.shared
     @State private var meetingTitle: String = ""
+    @State private var consentAnnounced: Bool = false
     @State private var showCalendarPicker: Bool = false
 
     private var elapsedFormatted: String {
@@ -815,6 +816,14 @@ struct RecordingView<T: APIServiceProtocol>: View {
         lumen.reset()                       // clears word count, buffers, sets orbState=.idle
         lumen.orbState = .listening         // override immediately AFTER reset
         speechService.startListening()
+        // Campus Mode: announce the recording aloud for consent (Boardroom's
+        // never-speak rule suppresses the announcement — see LUMENService).
+        if CampusSettings.shared.isEnabled {
+            // The announcement is actually spoken only when Boardroom is off;
+            // record it in the recap email only when it truly played.
+            consentAnnounced = !BoardroomSettings.shared.isEnabled
+            lumen.announceRecordingConsent()
+        }
         elapsedSeconds = 0
         // Build 100: capture the recording's real start time so the recovery header
         // can report accurate duration if we crash mid-meeting.
@@ -1296,7 +1305,13 @@ struct RecordingView<T: APIServiceProtocol>: View {
             var actionItems: [String]? = nil
 
             if !cleanTranscript.isEmpty {
-                if let result = try? await summarizeWithGroq(transcript: cleanTranscript) {
+                if CampusSettings.shared.isEnabled {
+                    // Campus Mode: student study summary, generated entirely
+                    // on this iPhone — the transcript never leaves the device.
+                    let result = await OnDeviceRecapService.generateStudentRecap(transcript: cleanTranscript)
+                    summary = result.summary
+                    actionItems = result.actionItems.isEmpty ? nil : result.actionItems
+                } else if let result = try? await summarizeWithGroq(transcript: cleanTranscript) {
                     summary = result.summary
                     actionItems = result.actionItems.isEmpty ? nil : result.actionItems
                 }
@@ -1304,8 +1319,10 @@ struct RecordingView<T: APIServiceProtocol>: View {
 
             // Build 98: Speaker diarization — attribute transcript turns to attendee names
             // Runs in parallel after summary; falls back gracefully if it fails.
+            // Campus Mode skips it: diarization is a Groq call, and in Campus
+            // Mode nothing leaves the phone.
             var speakerTranscript: String? = nil
-            if !cleanTranscript.isEmpty {
+            if !cleanTranscript.isEmpty && !CampusSettings.shared.isEnabled {
                 let speakerNames = attendeesCopy.map { $0.name }.filter { !$0.isEmpty }
                 speakerTranscript = try? await GroqClient.diarizeTranscript(
                     cleanTranscript,
@@ -1335,7 +1352,8 @@ struct RecordingView<T: APIServiceProtocol>: View {
                 actionItems: actionItems,
                 insights: insights.isEmpty ? nil : insights,
                 title: titleCopy.isEmpty ? nil : titleCopy,
-                speakerTranscript: speakerTranscript
+                speakerTranscript: speakerTranscript,
+                isCampus: CampusSettings.shared.isEnabled
             )
             await MainActor.run {
                 var saved = MeetingCacheService.shared.loadMeetings()
@@ -1356,10 +1374,15 @@ struct RecordingView<T: APIServiceProtocol>: View {
                         body += "Attendees: \(attendeesCopy.map { "\($0.name) <\($0.email)>" }.joined(separator: ", "))\n"
                     }
                     body += "\n"
-                    if let s = summary { body += "SUMMARY\n\(s)\n\n" }
+                    if let s = summary { body += (meeting.isCampus ? "STUDY SUMMARY\n" : "SUMMARY\n") + "\(s)\n\n" }
                     if let items = actionItems, !items.isEmpty {
-                        body += "ACTION ITEMS\n"
+                        body += meeting.isCampus ? "ASSIGNMENTS & DEADLINES\n" : "ACTION ITEMS\n"
                         for (i, item) in items.enumerated() { body += "  \(i+1). \(item)\n" }
+                        body += "\n"
+                    }
+                    if meeting.isCampus {
+                        body += "Campus Mode: this summary was generated on this iPhone — no audio or transcript left the device.\n"
+                        if consentAnnounced { body += "The recording was announced aloud at the start of the session.\n" }
                         body += "\n"
                     }
                     if let ins = meeting.insights, !ins.isEmpty {
