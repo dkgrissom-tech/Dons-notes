@@ -7,7 +7,7 @@ import Combine
 // A lightweight snapshot of one EKEvent for the new-meeting picker.
 // Attendees are converted to the app's Attendee model (email-keyed) from the
 // event's own participant list. Everything here lives and dies on this
-// iPhone: calendar data is never sent to Groq, ElevenLabs, or anywhere else.
+// iPhone: calendar data is never sent to Groq or anywhere else.
 // Attendee emails reach the recap email draft only because the user picked
 // the event, and the draft is the user's to review and send — exactly like
 // attendees typed in by hand.
