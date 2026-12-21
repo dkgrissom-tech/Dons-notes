@@ -370,7 +370,15 @@ final class LUMENService: ObservableObject {
     }
 
     // Live Q&A — routed through GroqClient so model, params and cost tracking stay in one place.
+    // Campus Mode: answers are generated ON this iPhone instead — nothing leaves the phone.
     private func askGroq(question: String, context: String) async throws -> String {
+        if CampusSettings.shared.isEnabled {
+            do {
+                return try await OnDeviceRecapService.answerOnDevice(question: question, context: context)
+            } catch {
+                return "Campus Mode keeps answers on this iPhone, and this iPhone can't generate them — Apple Intelligence is unavailable here. Your recording is unaffected."
+            }
+        }
         let systemPrompt = "You are BRIOCHE, an AI meeting assistant. Answer in ONE sentence, 20 words max. Be direct. No filler phrases."
         let userMessage = context.isEmpty
             ? question
@@ -384,7 +392,18 @@ final class LUMENService: ObservableObject {
     // MARK: - On-device TTS (AVSpeechSynthesizer — free, offline, nothing leaves the phone)
     func speak(text: String) async {
         guard canSpeak else { return }
+        await speakUtterance(text)
+    }
 
+    /// Campus Mode consent announcement, spoken when a class session starts.
+    /// Boardroom's never-speak rule still wins; the user's voice preference
+    /// does not gate this — announcing the recording is the point.
+    func announceRecordingConsent() {
+        guard !isBoardroomModeEnabled else { return }
+        Task { await speakUtterance("This session is being recorded for personal study notes, with Brioche.") }
+    }
+
+    private func speakUtterance(_ text: String) async {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.britishVoice()
         utterance.rate = AVSpeechUtteranceDefaultSpeechRate
