@@ -4,7 +4,7 @@ import Combine
 // MARK: - Boardroom (Silent) Mode Settings
 //
 // Boardroom mode makes Brioche discreet in a room full of people:
-//   • Mid-meeting Q&A answers are NEVER spoken aloud — no ElevenLabs TTS at all.
+//   • Mid-meeting Q&A answers are NEVER spoken aloud — no speech synthesis at all.
 //     The answer appears as the on-screen text card (LUMENResponseOverlay) instead.
 //   • Any other spoken output (the "Yes." wake acknowledgement, the "I'm on it."
 //     ack) is suppressed too — every TTS entry point in LUMENService funnels

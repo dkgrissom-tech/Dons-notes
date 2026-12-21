@@ -16,7 +16,7 @@ PRIVACY, PLAINLY
 
 Your meeting audio is recorded and stored on your iPhone, and it is never uploaded — not to us, not to anyone. Live transcription is handled by Apple's Speech framework (Apple may process speech on-device or on Apple's servers, under Apple's privacy policy).
 
-To write your recap, the transcript text is sent to our AI provider (Groq). It is used only to generate your recap, your speaker labels and your answers. When Brioche speaks an answer aloud, only the text of that answer is sent to our voice provider (ElevenLabs) to be read out. Nothing else about your meetings leaves your phone.
+To write your recap, the transcript text is sent to our AI provider (Groq). It is used only to generate your recap, your speaker labels and your answers. When Brioche speaks an answer aloud, the voice is generated on your iPhone by Apple's built-in speech — the text of the answer never leaves your phone to be voiced. Nothing else about your meetings leaves your phone.
 
 There is no Brioche account, no ads and no analytics in the app. We create no voiceprints of you or anyone in your meetings. We never train models on your meetings. And when you delete a meeting, its audio is deleted with it.
 
