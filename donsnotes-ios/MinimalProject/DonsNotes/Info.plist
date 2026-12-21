@@ -43,10 +43,6 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
-    <key>ELEVENLABS_API_KEY</key>
-    <string>$(ELEVENLABS_API_KEY)</string>
-    <key>ELEVENLABS_VOICE_ID</key>
-    <string>$(ELEVENLABS_VOICE_ID)</string>
     <key>GROQ_API_KEY</key>
     <string>$(GROQ_API_KEY)</string>
     <key>NSMicrophoneUsageDescription</key>
