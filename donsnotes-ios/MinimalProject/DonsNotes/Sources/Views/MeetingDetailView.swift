@@ -136,7 +136,7 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                     if let items = meeting.actionItems, !items.isEmpty {
                         LUMENCard(borderColor: LM.Colors.green.opacity(0.3), glowColor: LM.Colors.green) {
                             VStack(alignment: .leading, spacing: 12) {
-                                LUMENSectionHeader(title: "Action Items", icon: "checkmark.circle.fill", color: LM.Colors.green)
+                                LUMENSectionHeader(title: meeting.isCampus ? "Assignments & Deadlines" : "Action Items", icon: "checkmark.circle.fill", color: LM.Colors.green)
                                 VStack(alignment: .leading, spacing: 10) {
                                     ForEach(Array(items.enumerated()), id: \.offset) { i, item in
                                         HStack(alignment: .top, spacing: 10) {
@@ -182,7 +182,7 @@ struct MeetingDetailView<T: APIServiceProtocol>: View {
                     if let summary = meeting.summary {
                         LUMENCard {
                             VStack(alignment: .leading, spacing: 12) {
-                                LUMENSectionHeader(title: "Summary", icon: "doc.text.fill")
+                                LUMENSectionHeader(title: meeting.isCampus ? "Study Summary" : "Summary", icon: "doc.text.fill")
                                 Text(summary).font(LM.Fonts.text(13)).foregroundColor(LM.Colors.textSecondary).lineSpacing(5)
                             }
                         }
