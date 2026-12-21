@@ -49,6 +49,7 @@ struct Meeting: Codable, Identifiable {
     var title: String? = nil            // Build 90: user-editable meeting title (optional, falls back to date)
     var isArchived: Bool = false         // Build 91: archived meetings hidden from main list
     var speakerTranscript: String? = nil // Build 98: diarized transcript with "Name: text" turns
+    var isCampus: Bool = false           // Campus Mode: student recap generated fully on-device
     
     var durationFormatted: String {
         return ""
@@ -68,10 +69,11 @@ struct Meeting: Codable, Identifiable {
         case title
         case isArchived = "is_archived"
         case speakerTranscript = "speaker_transcript"
+        case isCampus = "is_campus"
     }
     
     // Memberwise init for use in tests/mocks and local construction
-    init(id: UUID, status: MeetingStatus, audioUrl: String?, transcript: String?, summary: String?, attendees: [Attendee], organizerName: String?, createdAt: Date, actionItems: [String]? = nil, insights: [LUMENInsight]? = nil, title: String? = nil, isArchived: Bool = false, speakerTranscript: String? = nil) {
+    init(id: UUID, status: MeetingStatus, audioUrl: String?, transcript: String?, summary: String?, attendees: [Attendee], organizerName: String?, createdAt: Date, actionItems: [String]? = nil, insights: [LUMENInsight]? = nil, title: String? = nil, isArchived: Bool = false, speakerTranscript: String? = nil, isCampus: Bool = false) {
         self.id = id
         self.status = status
         self.audioUrl = audioUrl
@@ -85,6 +87,7 @@ struct Meeting: Codable, Identifiable {
         self.title = title
         self.isArchived = isArchived
         self.speakerTranscript = speakerTranscript
+        self.isCampus = isCampus
     }
     
     init(from decoder: Decoder) throws {
@@ -102,6 +105,7 @@ struct Meeting: Codable, Identifiable {
         title = try container.decodeIfPresent(String.self, forKey: .title)
         isArchived = (try? container.decodeIfPresent(Bool.self, forKey: .isArchived)) ?? false
         speakerTranscript = try container.decodeIfPresent(String.self, forKey: .speakerTranscript)
+        isCampus = (try? container.decodeIfPresent(Bool.self, forKey: .isCampus)) ?? false
     }
     
     func encode(to encoder: Encoder) throws {
@@ -119,5 +123,6 @@ struct Meeting: Codable, Identifiable {
         try container.encodeIfPresent(title, forKey: .title)
         try container.encode(isArchived, forKey: .isArchived)
         try container.encodeIfPresent(speakerTranscript, forKey: .speakerTranscript)
+        try container.encode(isCampus, forKey: .isCampus)
     }
 }
