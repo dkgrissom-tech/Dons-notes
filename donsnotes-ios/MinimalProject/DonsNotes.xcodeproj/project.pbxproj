@@ -42,6 +42,8 @@
         BB000000100000003 /* LocalContactsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB000000100000103 /* LocalContactsStore.swift */; };
         DD000000100000201 /* BoardroomSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000101 /* BoardroomSettings.swift */; };
         DD000000100000202 /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000102 /* CalendarService.swift */; };
+        DD000000100000204 /* CampusSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000104 /* CampusSettings.swift */; };
+        DD000000100000205 /* OnDeviceRecapService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000105 /* OnDeviceRecapService.swift */; };
         DD000000100000203 /* CalendarEventPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD000000100000103 /* CalendarEventPickerView.swift */; };
 /* END PBXBuildFile */
 
@@ -83,6 +85,8 @@
         BB000000100000103 /* LocalContactsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalContactsStore.swift; sourceTree = "<group>"; };
         DD000000100000101 /* BoardroomSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardroomSettings.swift; sourceTree = "<group>"; };
         DD000000100000102 /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarService.swift; sourceTree = "<group>"; };
+        DD000000100000104 /* CampusSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusSettings.swift; sourceTree = "<group>"; };
+        DD000000100000105 /* OnDeviceRecapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceRecapService.swift; sourceTree = "<group>"; };
         DD000000100000103 /* CalendarEventPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarEventPickerView.swift; sourceTree = "<group>"; };
 /* END PBXFileReference */
 
@@ -170,6 +174,8 @@
                 BB000000100000103 /* LocalContactsStore.swift */,
                 DD000000100000101 /* BoardroomSettings.swift */,
                 DD000000100000102 /* CalendarService.swift */,
+                DD000000100000104 /* CampusSettings.swift */,
+                DD000000100000105 /* OnDeviceRecapService.swift */,
 
             );
             path = Services;
@@ -315,6 +321,8 @@
                 DD000000100000201 /* BoardroomSettings.swift in Sources */,
                 DD000000100000202 /* CalendarService.swift in Sources */,
                 DD000000100000203 /* CalendarEventPickerView.swift in Sources */,
+                DD000000100000204 /* CampusSettings.swift in Sources */,
+                DD000000100000205 /* OnDeviceRecapService.swift in Sources */,
             );
             runOnlyForDeploymentPostprocessing = 0;
         };
