@@ -6,6 +6,7 @@ struct ProfileView: View {
     @ObservedObject var profileService = ProfileService.shared
     @ObservedObject var subscriptionService = SubscriptionService.shared
     @ObservedObject var boardroomSettings = BoardroomSettings.shared
+    @ObservedObject var campusSettings = CampusSettings.shared
     @ObservedObject var calendarService = CalendarService.shared
     @State private var name: String = ""
     @State private var isShowingPricing = false
@@ -28,6 +29,12 @@ struct ProfileView: View {
                 Section(header: Text("Boardroom Mode"),
                         footer: Text("Brioche never speaks aloud — mid-meeting answers appear on screen only, and the recording screen switches to a small, discreet indicator. You can also switch this on the recording screen.")) {
                     Toggle("Boardroom (silent) mode", isOn: $boardroomSettings.isEnabled)
+                }
+
+                // MARK: - Campus Mode
+                Section(header: Text("Campus Mode"),
+                        footer: Text("For lectures and classes. Summaries are written for students — key concepts, definitions, assignments and due dates, exam alerts and study questions — and generated on this iPhone (Apple Intelligence where available). In Campus Mode nothing about your class leaves this phone: no cloud recap and no speaker labels. The recording is announced aloud when a session starts, unless Boardroom mode is on.")) {
+                    Toggle("Campus mode (students)", isOn: $campusSettings.isEnabled)
                 }
 
                 // MARK: - Calendar
