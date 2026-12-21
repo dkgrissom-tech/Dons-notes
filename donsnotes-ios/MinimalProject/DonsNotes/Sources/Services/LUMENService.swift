@@ -56,11 +56,10 @@ final class LUMENService: ObservableObject {
     private var questionBuffer: String = ""
     private var triggerDetectedAt: Date? = nil
 
-    // Audio synthesis (ElevenLabs)
-    private var audioPlayer: AVAudioPlayer?
+    // Audio synthesis (Apple on-device speech — no voice API, no key)
     private var speakTask: Task<Void, Never>?   // tracks in-flight TTS so we can cancel it
-    private let elevenLabsKey = Config.elevenLabsKey
-    private let elevenLabsVoiceId = Config.elevenLabsVoiceId
+    private let speechSynthesizer = AVSpeechSynthesizer()
+    private lazy var speechDelegate: SpeechSynthEndDelegate = SpeechSynthEndDelegate()
 
     private let groqKey = Config.groqKey
     private let groqModel = Config.groqModel
@@ -382,56 +381,50 @@ final class LUMENService: ObservableObject {
         ], temperature: 0.3, maxCompletionTokens: 400, timeoutSeconds: 20)
     }
 
-    // MARK: - ElevenLabs TTS
+    // MARK: - On-device TTS (AVSpeechSynthesizer — free, offline, nothing leaves the phone)
     func speak(text: String) async {
         guard canSpeak else { return }
 
-        let url = URL(string: "https://api.elevenlabs.io/v1/text-to-speech/\(elevenLabsVoiceId)")!
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(elevenLabsKey, forHTTPHeaderField: "xi-api-key")
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = Self.britishVoice()
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+        utterance.volume = 1.0
 
-        let body: [String: Any] = [
-            "text": text,
-            "model_id": "eleven_multilingual_v2",
-            "voice_settings": ["stability": 0.5, "similarity_boost": 0.8]
-        ]
-
-        do {
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                await MainActor.run { self.orbState = .listening }
-                return
+        await MainActor.run {
+            speechSynthesizer.delegate = speechDelegate
+            speechDelegate.onFinish = { [weak self] in
+                Task { @MainActor in self?.orbState = .listening }
             }
-
             // SpeechRecognizerService already owns AVAudioSession as .playAndRecord
             // + .defaultToSpeaker — do NOT reconfigure it here. Calling setCategory
             // mid-recognition tears down the engine tap and kills the transcript.
-            // AVAudioPlayer routes through the existing session automatically.
-            let player = try AVAudioPlayer(data: data)
-            player.delegate = audioPlayerDelegate
-            audioPlayerDelegate.onFinish = { [weak self] in
-                Task { @MainActor in self?.orbState = .listening }
-            }
-            audioPlayer = player
-            player.volume = 1.0
-            player.prepareToPlay()
-            player.play()
-        } catch {
-            await MainActor.run { self.orbState = .listening }
+            // The synthesizer plays through the existing session automatically.
+            speechSynthesizer.speak(utterance)
         }
     }
 
-    private lazy var audioPlayerDelegate: AudioPlayerEndDelegate = AudioPlayerEndDelegate()
+    /// Best available British voice: Daniel (Premium > Enhanced > default),
+    /// else the best en-GB voice installed, else the en-GB default.
+    private static func britishVoice() -> AVSpeechSynthesisVoice? {
+        let gbVoices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "en-GB" }
+        let daniels = gbVoices.filter { $0.name.contains("Daniel") }
+        if let daniel = daniels.first(where: { $0.quality == .premium })
+            ?? daniels.first(where: { $0.quality == .enhanced })
+            ?? daniels.first {
+            return daniel
+        }
+        if let best = gbVoices.first(where: { $0.quality == .premium })
+            ?? gbVoices.first(where: { $0.quality == .enhanced }) {
+            return best
+        }
+        return AVSpeechSynthesisVoice(language: "en-GB")
+    }
 
     // Call this to immediately cut off Brioche mid-speech
     func stopSpeaking() {
         speakTask?.cancel()
         speakTask = nil
-        audioPlayer?.stop()
-        audioPlayer = nil
+        speechSynthesizer.stopSpeaking(at: .immediate)
         Task { @MainActor in self.orbState = .listening }
     }
 
@@ -500,10 +493,13 @@ final class LUMENService: ObservableObject {
     }
 }
 
-// MARK: - Audio Player Delegate (keeps AVAudioPlayer alive through playback)
-private final class AudioPlayerEndDelegate: NSObject, AVAudioPlayerDelegate {
+// MARK: - Speech Synthesizer Delegate (returns the orb to listening when speech ends or is cut off)
+private final class SpeechSynthEndDelegate: NSObject, AVSpeechSynthesizerDelegate {
     var onFinish: (() -> Void)?
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        onFinish?()
+    }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
         onFinish?()
     }
 }
