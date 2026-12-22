@@ -816,11 +816,11 @@ struct RecordingView<T: APIServiceProtocol>: View {
         lumen.reset()                       // clears word count, buffers, sets orbState=.idle
         lumen.orbState = .listening         // override immediately AFTER reset
         speechService.startListening()
-        // Campus Mode: announce the recording aloud for consent (Boardroom's
-        // never-speak rule suppresses the announcement — see LUMENService).
-        if CampusSettings.shared.isEnabled {
-            // The announcement is actually spoken only when Boardroom is off;
-            // record it in the recap email only when it truly played.
+        // Campus Mode: the spoken recording announcement is OPT-IN (Profile,
+        // default off — built for small study groups, not lecture halls) and
+        // Boardroom's never-speak rule suppresses it entirely. Record it in
+        // the recap email only when it truly played.
+        if CampusSettings.shared.isEnabled && CampusSettings.shared.announceOnStart {
             consentAnnounced = !BoardroomSettings.shared.isEnabled
             lumen.announceRecordingConsent()
         }
