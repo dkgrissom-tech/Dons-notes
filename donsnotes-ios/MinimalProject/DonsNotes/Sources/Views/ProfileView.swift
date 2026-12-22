@@ -33,8 +33,11 @@ struct ProfileView: View {
 
                 // MARK: - Campus Mode
                 Section(header: Text("Campus Mode"),
-                        footer: Text("For lectures and classes. Summaries are written for students — key concepts, definitions, assignments and due dates, exam alerts and study questions — and generated on this iPhone (Apple Intelligence where available). In Campus Mode nothing about your class leaves this phone: no cloud recap and no speaker labels. The recording is announced aloud when a session starts, unless Boardroom mode is on.")) {
+                        footer: Text("For lectures and classes. Summaries are written for students — key concepts, definitions, assignments and due dates, exam alerts and study questions — and generated on this iPhone (Apple Intelligence where available). In Campus Mode nothing about your class leaves this phone: no cloud recap and no speaker labels. Check your syllabus or ask your professor before recording a class — rules vary. The spoken announcement is for small study groups, off by default, and Boardroom mode always silences it.")) {
                     Toggle("Campus mode (students)", isOn: $campusSettings.isEnabled)
+                    if campusSettings.isEnabled {
+                        Toggle("Announce recording aloud (study groups)", isOn: $campusSettings.announceOnStart)
+                    }
                 }
 
                 // MARK: - Calendar
