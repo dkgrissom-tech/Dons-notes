@@ -11,7 +11,7 @@ HOW IT WORKS
 • Ask Brioche (Pro) — ask questions across all your saved meetings, not just the last one
 • Boardroom mode — one tap and Brioche goes silent and discreet: mid-meeting answers appear on screen only, and nothing is ever spoken aloud
 • Start from your calendar — pick one of today's events and Brioche pre-fills the meeting title and attendees (your calendar is read on your iPhone only, never uploaded)
-• Campus mode — built for students: lecture summaries with key concepts, definitions, assignments and due dates, exam alerts and study questions, generated on your iPhone — in Campus mode nothing about your class leaves your phone, and the recording is announced aloud when class starts
+• Campus mode — built for students: lecture summaries with key concepts, definitions, assignments and due dates, exam alerts and study questions, generated on your iPhone — in Campus mode nothing about your class leaves your phone; an optional spoken recording announcement is there for study groups
 
 PRIVACY, PLAINLY
 
