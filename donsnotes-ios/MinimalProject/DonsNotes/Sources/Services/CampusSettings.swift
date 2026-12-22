@@ -11,8 +11,11 @@ import Combine
 ///     generated entirely ON this iPhone — see OnDeviceRecapService.
 ///   • Nothing about the class leaves the phone: no Groq recap, no Groq
 ///     speaker diarization, no cloud Q&A.
-///   • Recording is announced aloud when the session starts (consent),
-///     unless Boardroom mode is on (Boardroom's never-speak rule wins).
+///   • A spoken recording announcement is available but OPT-IN and OFF by
+///     default — meant for small study groups, never a lecture hall. No law
+///     requires an app to announce itself; consent law is about consent,
+///     and in one-party-consent states the student's own consent suffices.
+///     Boardroom mode suppresses the announcement entirely.
 /// Available to ALL users, like Boardroom and Calendar.
 final class CampusSettings: ObservableObject {
     static let shared = CampusSettings()
@@ -21,9 +24,17 @@ final class CampusSettings: ObservableObject {
         didSet { UserDefaults.standard.set(isEnabled, forKey: Self.defaultsKey) }
     }
 
+    /// Spoken "this session is being recorded" announcement at start.
+    /// Default OFF (lecture halls); intended for small study groups.
+    @Published var announceOnStart: Bool {
+        didSet { UserDefaults.standard.set(announceOnStart, forKey: Self.announceKey) }
+    }
+
     private static let defaultsKey = "campus_mode_enabled"
+    private static let announceKey = "campus_announce_on_start"
 
     private init() {
         isEnabled = UserDefaults.standard.bool(forKey: Self.defaultsKey)
+        announceOnStart = UserDefaults.standard.bool(forKey: Self.announceKey)
     }
 }
